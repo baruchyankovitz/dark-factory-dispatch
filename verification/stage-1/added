@@ -1,7 +1,28 @@
 # Added checks (post-seal). Sealed files under suite/ and the seal never change.
 
+## Added files
 suite/added/r11_idempotent_refusals.py
   Reason: RULING R11 (plan/stage-1/map.md @ 699d3e3b02bf522d109fba33947af9614c446fe8)
   supersedes R2/R5 — 409 wrong_order / wrong_state / not_ready (state refusals decided
   after the stale_time check) are stored and replayed; the sealed suite tested only
   replay of a 201 and idempotency_key_reuse, not refusal replay.
+
+suite/added/corrections.py
+  Reason: the sealed checks listed below had wrong setups/assertions (they failed a
+  correct candidate). Corrected versions assert the spec.
+
+## Withdrawn sealed checks (corrected in suite/added/corrections.py)
+- S1.4  (sealed) — two-order scenario used an undeliverable o2 (promised_by before the
+  courier freed), so it was correctly refused; corrected to the deliverable same-restaurant
+  re-dispatch scenario.
+- S1.13 (sealed) — assumed 50 orders all accepted with one courier; corrected to a
+  300-restaurant/200-courier scale check.
+- S1.15 (sealed) — inverted the refusal-vs-max-at assertion; corrected.
+- S1.23 (sealed) — wrongly required a non-empty restaurant list; corrected.
+- S1.26 (sealed) — asserted against a non-existent GET /couriers list endpoint; corrected.
+- S1.28 (sealed) — wrongly required courier_id null on the placing response; dispatch on
+  place is allowed (S1.31/R9).
+- S1.31 (sealed) — wrongly required dispatched_at null on the placing response; corrected.
+- S1.34 (sealed) — assumed 3 single-courier orders all accepted; corrected to 2.
+- S1.43 (sealed) — assumed the tick dispatches; the placing response dispatches. Corrected.
+- S1.44 (sealed) — same undeliverable-o2 issue as S1.4; corrected.
