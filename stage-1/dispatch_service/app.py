@@ -122,6 +122,16 @@ def get_courier(c):
     return 200, st.public_courier(st.couriers[cid])
 
 
+def check_report(st, courier, event, order_id, at):
+    if courier["order_id"] != order_id:
+        raise ApiError(409, "wrong_order", "not this courier's current order")
+    needed = "to_pickup" if event == "picked_up" else "to_dropoff"
+    if courier["status"] != needed:
+        raise ApiError(409, "wrong_state", "courier is not in the state this event needs")
+    if event == "picked_up" and at < st.orders[order_id]["ready_at"]:
+        raise ApiError(409, "not_ready", "order is not ready yet")
+
+
 def post_report(c):
     st = c.state
     cid = c.params["courier_id"]
@@ -135,13 +145,11 @@ def post_report(c):
         return hit
     c.check_time(at)
     courier = st.couriers[cid]
-    if courier["order_id"] != order_id:
-        raise ApiError(409, "wrong_order", "not this courier's current order")
-    needed = "to_pickup" if event == "picked_up" else "to_dropoff"
-    if courier["status"] != needed:
-        raise ApiError(409, "wrong_state", "courier is not in the state this event needs")
-    if event == "picked_up" and at < st.orders[order_id]["ready_at"]:
-        raise ApiError(409, "not_ready", "order is not ready yet")
+    try:
+        check_report(st, courier, event, order_id, at)
+    except ApiError as e:
+        status, resp = err(e.status, e.code, e.message)
+        return c.finish(key, body, status, resp)
     st.apply_report(courier, event, order_id, at)
     st.raise_time(at)
     dispatches = st.dispatch_pass(at)
