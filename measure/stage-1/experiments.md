@@ -16,3 +16,8 @@ real service's value exactly (checked on two days), then every kept change was r
 
 Candidate f89ac0f7 on holdout (12 seeds/class, real service, 0 broken): small +12.05 ± 0.61 (min +8.8), typical +21.31 ± 0.80 (min +17.0),
 largest +23.06 ± 0.91 (min +19.3); mean +18.8. Worst p99 in container (2 vCPU, 3 GiB): 164 ms.
+
+## Candidate 2 (feaef51e)
+| 6 | Heavier price on a scarce courier second: 1.0 -> 1.5 per second (same rule, scarcity ramp 60-100% queued/courier). Ramp/lam/thr grids on the fast copy: lam 1.2 +13/+26/+28, lam 1.5 +15/+30/+32 (tuning), small light-load loss <= 0.07% of prices | kept: holdout small +13.4 ± 1.5, typical +28.2 ± 1.1, largest +31.3 ± 0.6 (mean +24.3), worst p99 123 ms in container |
+| 7 | Reorder the chosen courier's queue (exhaustive <= 5 orders) after insertion | no change (queues are short) | reverted |
+| 8 | Idle courier with empty queue takes the best order from another courier's queue | no change (+/-0.3) | reverted |

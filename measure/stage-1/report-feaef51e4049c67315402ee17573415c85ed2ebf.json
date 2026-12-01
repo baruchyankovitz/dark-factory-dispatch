@@ -1,0 +1,40 @@
+{
+ "revision": "feaef51e4049c67315402ee17573415c85ed2ebf",
+ "reference": "7a20846574ce3fa52361e606eaef1c001d577e66",
+ "measured": true,
+ "seeds": "holdout",
+ "classes": [
+  {
+   "name": "small",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 13.381,
+   "gain_min": 4.199,
+   "gain_se": 1.517,
+   "score_mean": 13.381
+  },
+  {
+   "name": "typical",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 28.2,
+   "gain_min": 22.832,
+   "gain_se": 1.135,
+   "score_mean": 28.2
+  },
+  {
+   "name": "largest",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 31.334,
+   "gain_min": 28.963,
+   "gain_se": 0.573,
+   "score_mean": 31.334
+  }
+ ],
+ "broken": 0,
+ "gain_mean": 24.305,
+ "score_mean": 24.305,
+ "p99_ms": 122.8,
+ "limit_ms": 1000
+}
