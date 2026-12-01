@@ -1,0 +1,7 @@
+ok    stage-1/ complete at the revision and unchanged since
+ok    suite sealed once, before every verdict, and unchanged since (sealed after the first product change)
+ok    verifier PASS on exactly this revision
+ok    fault test recorded
+ok    optimizer report: nothing broken, within time, no class below the reference
+ok    harness claims stage 1 in isolated mode on this revision
+ACCEPTABLE stage 1 revision feaef51e4049c67315402ee17573415c85ed2ebf

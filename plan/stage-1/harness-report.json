@@ -1,0 +1,72 @@
+{
+  "revision": "feaef51e4049c67315402ee17573415c85ed2ebf",
+  "track": "dispatch",
+  "stages": {
+    "1": "pass"
+  },
+  "highest_contiguous": 1,
+  "started_at": "2026-12-01T23:17:16.307453+00:00",
+  "finished_at": "2026-12-01T23:17:22.198795+00:00",
+  "schema_version": 2,
+  "run_id": "3d36d6c4a23c4547a3a8fc80eea323d1",
+  "mode": "isolated",
+  "provenance": "working-tree",
+  "state": "completed",
+  "pytest_args": [],
+  "suite_digest": "395c1da426040c79a90634f470083ece66b476995bfad51f1fe5f8f54bbdb4be",
+  "suite_digests": {
+    "1": "395c1da426040c79a90634f470083ece66b476995bfad51f1fe5f8f54bbdb4be"
+  },
+  "checks": {
+    "1": {
+      "collected": 5,
+      "passed": 5,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_1/test_sample.py": {
+          "passed": 5,
+          "total": 5
+        }
+      }
+    }
+  },
+  "implementation_stage": "1",
+  "overshoot": null,
+  "claimed_stage": "1",
+  "share": 1.0,
+  "upgrade_sources": {
+    "2": {
+      "folder": "/Users/baruchyankvtz/dev/band-work/r06/checks/accept-clone/stage-1",
+      "revision": "feaef51e4049c67315402ee17573415c85ed2ebf"
+    }
+  },
+  "probe": {
+    "suite": "2",
+    "status": "fail",
+    "checks": {
+      "collected": 6,
+      "passed": 0,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_2/test_sample.py": {
+          "passed": 0,
+          "total": 6
+        }
+      }
+    }
+  }
+}
