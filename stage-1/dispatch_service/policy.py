@@ -63,13 +63,15 @@ def _run(free_at, free_loc, queue):
 # and above the full opportunity-cost rule applies; in between it ramps linearly.
 SCARCE_LOW = 60
 SCARCE_HIGH = 100
+# Value of one courier second when time is scarce, in percent of one unit of value.
+SECOND_VALUE_PCT = 150
 
 
 def place(plans, order):
     """Best insertion as in the reference (largest gain, then lowest courier_id, then earliest
-    position).  The order is accepted when its gain, less the courier time it uses (one unit
-    of value per second, scaled by scarcity), still reaches a share of its price: 3/4 when
-    time is plentiful, 3/5 when it is scarce."""
+    position).  The order is accepted when its gain, less the courier time it uses (SECOND_VALUE_PCT per
+    second, scaled by scarcity), still reaches a share of its price: 3/4 when time is
+    plentiful, 3/5 when it is scarce."""
     best = None  # (gain, courier_id, position, extra seconds)
     queued = 0
     for plan in sorted(plans, key=lambda c: c.courier_id):
@@ -89,8 +91,8 @@ def place(plans, order):
     gain, courier_id, pos, extra = best
     scarcity = queued * 100 // len(plans)
     w = min(100, max(0, (scarcity - SCARCE_LOW) * 100 // (SCARCE_HIGH - SCARCE_LOW)))
-    # gain - extra*w/100 >= (3/4 - 3/20*w/100) * price, all times 10000
-    if gain * 10000 - extra * w * 100 < (7500 - 15 * w) * order.price:
+    # gain - 1.5*extra*w/100 >= (3/4 - 3/20*w/100) * price, all times 10000
+    if gain * 10000 - extra * w * SECOND_VALUE_PCT < (7500 - 15 * w) * order.price:
         return None
     return courier_id, pos
 
