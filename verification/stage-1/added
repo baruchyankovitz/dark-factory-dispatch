@@ -1,0 +1,7 @@
+# Added checks (post-seal). Sealed files under suite/ and the seal never change.
+
+suite/added/r11_idempotent_refusals.py
+  Reason: RULING R11 (plan/stage-1/map.md @ 699d3e3b02bf522d109fba33947af9614c446fe8)
+  supersedes R2/R5 — 409 wrong_order / wrong_state / not_ready (state refusals decided
+  after the stale_time check) are stored and replayed; the sealed suite tested only
+  replay of a 201 and idempotency_key_reuse, not refusal replay.
