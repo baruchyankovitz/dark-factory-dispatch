@@ -1,0 +1,4 @@
+Measured. Sentences that define the measure and reference (spec §12 and guide):
+"How well a day went is its `value` (§9). A service that dispatches better than this policy ends the same day with a higher one."
+The reference: "Keep a queue of orders for each courier. ... When an order is placed, try it at every position of every courier's queue and put it where a queue's value rises most; on a tie, the lowest `courier_id`, then the earliest position. If no position raises a queue's value by at least three quarters of the order's `price`, refuse the order. Whenever a request is handled, each idle courier with a queue is dispatched the first order in it."
+Guide: "The zero mark is the starting policy"; score "grows with how much of the distance from there to every order delivered on time the service covers"; a day worth less than the starting policy scores 0; mean of three held days of different sizes (orders/couriers differ).
