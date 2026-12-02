@@ -1,6 +1,11 @@
 """Decision module: the stage-3 starting policy (the stage-2 plan-of-stops policy with traffic,
 shifts and a dispatch window).
 
+Changes against the spec's starting policy (measured, see measure/stage-3/experiments.md):
+the order is accepted when its gain, less the courier time it uses while courier time is scarce
+(a share of the couriers have work), still reaches a share of its price (75% -> 50% as scarcity
+grows); planned orders are dispatched when their pickup is within DISPATCH_WINDOW = 7200 s.
+
 Pure: no I/O, no clock, no randomness, no hidden state. The same input always
 gives the same decisions.
 
@@ -30,7 +35,7 @@ CourierPlan = namedtuple("CourierPlan", "courier_id capacity held start_time sta
 # shift: None, or (start, end). start_time is already no earlier than the shift start.
 
 LATE = 1800
-DISPATCH_WINDOW = 1800
+DISPATCH_WINDOW = 7200
 
 
 def _dist(traffic, t, a, b):
@@ -71,6 +76,16 @@ def _advance(state, stop, plan_held, capacity, ctx):
                                                                 arrive)
 
 
+def _plain_end(plan, traffic):
+    t, p = plan.start_time, plan.start_loc
+    for s in plan.stops:
+        t += _dist(traffic, t, p, s.loc)
+        if s.action == "pickup":
+            t = max(t, s.ready_at)
+        p = s.loc
+    return t
+
+
 def _plain_value(plan, traffic):
     """Value of the plan as it stands, whether or not it is still possible."""
     t, p, total = plan.start_time, plan.start_loc, 0
@@ -97,6 +112,7 @@ def _best_in_plan(plan, pickup, dropoff, traffic):
     stops, cap, held = plan.stops, plan.capacity, frozenset(plan.held)
     n = len(stops)
     base = _plain_value(plan, traffic)
+    base_end = _plain_end(plan, traffic)
     ctx = (traffic, None if plan.shift is None else plan.shift[1])
     state = (plan.start_time, plan.start_loc, len(held), 0)
     for k in range(plan.lock):          # the stops that stay in front
@@ -115,7 +131,7 @@ def _best_in_plan(plan, pickup, dropoff, traffic):
             if end is not None:
                 gain = end[3] - base
                 if best is None or gain > best[0]:
-                    best = (gain, i, j + 1)
+                    best = (gain, i, j + 1, end[0] - base_end)
             if j < n:
                 mid = _advance(mid, stops[j], held, cap, ctx)
         if i < n:
@@ -123,14 +139,35 @@ def _best_in_plan(plan, pickup, dropoff, traffic):
     return best
 
 
+SCARCE_LOW = 20
+SCARCE_HIGH = 90
+PLENTY_SHARE = 75
+SCARCE_SHARE = 50
+SECOND_COST = 200
+
+
+def _scarcity(plans):
+    busy = 100 * sum(1 for p in plans if p.stops) // max(1, len(plans))
+    if busy <= SCARCE_LOW:
+        return 0
+    if busy >= SCARCE_HIGH:
+        return 100
+    return 100 * (busy - SCARCE_LOW) // (SCARCE_HIGH - SCARCE_LOW)
+
+
 def place(plans, order_stops, traffic):
     pickup, dropoff = order_stops
-    best = None  # (gain, courier_id, pickup_pos, dropoff_pos)
+    best = None
     for plan in sorted(plans, key=lambda c: c.courier_id):
         found = _best_in_plan(plan, pickup, dropoff, traffic)
         if found is not None and (best is None or found[0] > best[0]):
-            best = (found[0], plan.courier_id, found[1], found[2])
-    if best is None or best[0] * 4 < 3 * dropoff.price:
+            best = (found[0], plan.courier_id) + found[1:]
+    if best is None:
+        return None
+    scarce = _scarcity(plans)
+    share = PLENTY_SHARE + (SCARCE_SHARE - PLENTY_SHARE) * scarce // 100
+    net = best[0] * 100 - SECOND_COST * scarce * best[4] // 100
+    if net < share * dropoff.price:
         return None
     return best[1], best[2], best[3]
 
