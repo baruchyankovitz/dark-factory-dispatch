@@ -50,8 +50,7 @@ def traffic_table(v):
         raise validation("traffic must be a non-empty list")
     rows = []
     for e in v:
-        if not isinstance(e, dict) or "from" not in e or "seconds_per_block" not in e:
-            raise validation("traffic entries need from and seconds_per_block")
+        require_object(e, ("from", "seconds_per_block"))
         rows.append([int_in(e["from"], 0, None, "traffic.from"),
                      int_in(e["seconds_per_block"], 5, 120, "seconds_per_block")])
     if rows[0][0] != 0 or any(a[0] >= b[0] for a, b in zip(rows, rows[1:])):
