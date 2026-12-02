@@ -200,12 +200,9 @@ def _reach(plan, pickup):
     return best
 
 
-def place(plans, order_stops, traffic):
-    traffic = _fast_traffic(traffic)
-    variants, dropoff = _pickup_orders(order_stops)
+def _search(plans, variants, dropoff, traffic):
     best = None  # (gain, courier_id, pickup_pos, dropoff_pos, extra_seconds, pickups)
-    first = order_stops[0]
-    for plan in sorted(plans, key=lambda c: c.courier_id):
+    for plan in plans:
         plain = _plain(plan, traffic)
         for pickups in variants:
             floor = None if best is None else best[0]
@@ -214,6 +211,23 @@ def place(plans, order_stops, traffic):
             if found is not None and (best is None or found[0] > best[0] or (
                     found[0] == best[0] and plan.courier_id < best[1])):
                 best = (found[0], plan.courier_id) + found[1:] + (pickups,)
+    return best
+
+
+RETRY_PLANS = 30      # plans searched for an order that went back to placed (a count)
+
+
+def place(plans, order_stops, traffic, retry=False):
+    traffic = _fast_traffic(traffic)
+    variants, dropoff = _pickup_orders(order_stops)
+    plans = sorted(plans, key=lambda c: c.courier_id)
+    best = None
+    if retry and len(plans) > RETRY_PLANS:
+        first = order_stops[0]
+        near = sorted(plans, key=lambda c: (_reach(c, first), c.courier_id))[:RETRY_PLANS]
+        best = _search(sorted(near, key=lambda c: c.courier_id), variants, dropoff, traffic)
+    if best is None:
+        best = _search(plans, variants, dropoff, traffic)
     if best is None:
         return None
     scarce = _scarcity(plans)
