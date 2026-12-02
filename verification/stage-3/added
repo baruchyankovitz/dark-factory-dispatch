@@ -1,13 +1,28 @@
 # Added checks (post-seal). Sealed files under suite/ and the seal never change.
 
 ## Added files
-suite/added/eta_null_r13.py
-  Reason: RULING R13 (plan/stage-3/map.md @ c2049af) — eta is non-null ONLY when
-  status is `dispatched` or `picked_up`; `placed`, `delivered` and `refused` give
-  null. The sealed S3.24 check asserted delivered => non-null, which R13 reverses.
-  This file replaces S3.24 (placed/dispatched/picked_up/delivered/as_of all
-  covered) and also locks R9b: an unknown field inside a traffic entry => 422.
+suite/added/corrections.py
+  Reason: rulings R13/R9b plus three sealed checks whose setups were wrong, all found
+  against the first complete candidate (184a7dd), which was otherwise correct.
 
-## Withdrawn sealed checks
-- S3.24 (eta_null_rules in stage3_suite.py) — the "delivered => non-null int"
-  assertion is wrong under R13. Replaced by suite/added/eta_null_r13.py.
+  - S3.24 (R13 + setup): eta is non-null ONLY when status is `dispatched` or
+    `picked_up`; `placed`/`delivered`/`refused` give null. The sealed S3.24 asserted
+    delivered => non-null (reversed by R13) and set up the "placed" case with a single
+    off-shift courier whose order the policy correctly refuses (409 no_capacity), so it
+    never saw `placed`. The corrected check drives `placed` via a far-future scheduled
+    order and asserts delivered => null.
+  - S3.11 (R10): the sealed check's `None` case never sent `"scheduled_for": null` (the
+    fixture dropped the key), so it did not exercise R10 (null => 422). Corrected check
+    sends explicit null and asserts 422 validation_failed.
+  - S3.18 (setup): the sealed check assumed two co-located couriers split two orders one
+    each, but the plan-of-stops policy batches both onto the first courier. Corrected
+    check uses two far-apart restaurants to force a real split, then delivers o2 via a
+    late report with an earlier delivered_at and asserts the ledger keeps acceptance
+    order (o1 first, o2 second).
+  - S3.1 (R9b): an unknown field inside a traffic entry => 422 validation_failed.
+
+## Withdrawn sealed checks (in stage3_suite.py)
+- S3.11 (scheduled_for_validation) — the `None` loop case is a no-op (never sends null).
+- S3.18 (ledger_acceptance_order) — co-located couriers get batched; setup wrong.
+- S3.24 (eta_null_rules) — delivered => non-null assertion (R13) and the placed setup.
+All three are replaced by suite/added/corrections.py.
