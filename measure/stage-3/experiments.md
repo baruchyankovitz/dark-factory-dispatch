@@ -17,3 +17,6 @@ Variants kept in scratch/ (policy_reference.py = c3053c4 policy; policy_e3f.py =
 
 Candidate (e3f) holdout 12/class on c3053c4 engine: small +12.7 ± 1.3 (min +6.0), typical +15.3 ± 1.4 (min +2.5), largest +14.3 ± 0.8 (min +11.0); mean gain +14.07, 0 broken.
 Reference c3053c4 holdout: 0 broken. Container limits for the reference (2 vCPU, 3 GiB): worst p99 200.9 ms (50 same-instant POST /orders).
+
+## Candidate 1 = fbd91d5 (policy e3f; verifier verdict pending). Holdout 12/class vs c3053c4 holdout: small +12.7 ± 1.3, typical +15.3 ± 1.4, largest +14.3 ± 0.8; mean +14.07; 0 broken. Worst p99 261 ms (same-instant order burst; reference 201-216 ms, candidate re-run 253/258 ms).
+Fine tuning on fbd91d5 (tuning 8/class, mean gain; e3f = 14.0): cost 2.5/s -> 12.4; ramp start 30 % -> 13.3; scarce share 55 % -> 13.1. Plateau: kept 200 / 20-90 / 50.
