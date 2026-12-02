@@ -1,5 +1,4 @@
 """HTTP layer: authentication, check order, idempotency, persistence barrier."""
-import copy
 import json
 import os
 import re
@@ -57,7 +56,7 @@ class Ctx:
             raise ApiError(409, "stale_time", "at is behind the latest accepted time")
 
     def finish(self, key, body, status, response):
-        rec_response = copy.deepcopy(response)
+        rec_response = json.loads(json.dumps(response))     # no aliasing of live state
         self.state.remember(self.caller, key, self.path, body, status, rec_response)
         return status, response
 
