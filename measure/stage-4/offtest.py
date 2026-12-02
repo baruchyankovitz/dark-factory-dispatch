@@ -22,6 +22,7 @@ def off(i):
     cid,c=held[i]; t=time.monotonic()
     r=httpx.post(svc.url+f"/couriers/{cid}/reports",json={"event":"offline","at":at},headers={"Authorization":"Bearer "+c["token"],"Idempotency-Key":f"o{i}"},timeout=60)
     return round(1000*(time.monotonic()-t)),r.status_code
+open('/tmp/opt4/stub.flag','w').close() if os.environ.get('STUB') else None
 LOG='/tmp/opt4/place.log'
 open(LOG,'a').write('MARK\n')
 if mode=="none":
