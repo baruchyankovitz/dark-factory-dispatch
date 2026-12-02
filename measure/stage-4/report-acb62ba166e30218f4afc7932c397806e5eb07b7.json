@@ -1,0 +1,41 @@
+{
+ "revision": "acb62ba166e30218f4afc7932c397806e5eb07b7",
+ "reference": "c257e467b8ed7d82fdb6593095e9dd9953504fb2",
+ "measured": true,
+ "seeds": "holdout",
+ "classes": [
+  {
+   "name": "small",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 12.218,
+   "gain_min": 1.928,
+   "gain_se": 1.456,
+   "score_mean": 12.218
+  },
+  {
+   "name": "typical",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 13.972,
+   "gain_min": 10.845,
+   "gain_se": 0.573,
+   "score_mean": 13.972
+  },
+  {
+   "name": "largest",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 13.163,
+   "gain_min": 10.325,
+   "gain_se": 0.471,
+   "score_mean": 13.163
+  }
+ ],
+ "broken": 0,
+ "gain_mean": 13.118,
+ "score_mean": 13.118,
+ "p99_ms": 246.4,
+ "limit_ms": 1000,
+ "notes": "holdout days played on this exact revision (git archive). p99_ms is the worst of every line in limits-<rev>.json: 50-in-flight offline line 246 ms (6972fd8: 590); order burst 157 ms; every other line lower. Policy: place(retry=True) searches the 12 nearest plans for orders displaced by offline/undo, all plans if none of those can take it; new orders keep the full search (holdout mean gain 13.12 vs 13.37 for 6972fd8)."
+}

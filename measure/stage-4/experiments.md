@@ -40,3 +40,8 @@ Container p99 of that line: 0b6b1b8 1009 ms, 1b3362f 728, 6c5e991 601, 6972fd8 5
 | e16: search only the K best-bound plans, K=30 / 60 | mean gain -14.3 / +6.1: ruins value |
 | nearest-40 plans by reach | +11.2/+9.2/+3.6: loses value |
 Conclusion: with identical decisions the best is 6972fd8 (590 ms); a further 2x needs a different search (not exact), which loses value on the largest days.
+
+## Candidate 3 (ruling: place(retry=True) with a bounded search)
+Retry of orders displaced by offline/undo searches the RETRY_PLANS plans whose courier comes nearest the pickup (min distance from its start or any stop), all plans only if none of them can take the order; new orders keep the full search.
+Container, 50 offline in flight (p99): K=30 330 ms, K=12 246 ms, K=6 257 ms (floor ~240 ms is engine/framework). Chosen K=12.
+Tuning (K=30, 8/class): +11.2 / +12.5 / +12.5 (12.06 vs 12.03 for the full search). Holdout K=12 (12/class): small +12.22 ± 1.46, typical +13.97 ± 0.57, largest +13.16 ± 0.47, mean +13.12 (6972fd8: +13.37), 0 broken.
