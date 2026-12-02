@@ -13,3 +13,12 @@ Stage 2 (routes, reading the past, console)
 - Isolated harness: stage 2 pass; accept_check ACCEPTABLE (plan/stage-2/accept.txt).
 - Time: opened 2026-12-02T08:19:05Z, accepted about 2026-12-02T10:58Z.
 - Open: held-day score not observable locally; small days show little gain on the verifier's seeds; moving planned orders between couriers untried; stage 3 line fails as expected.
+
+Stage 3 (traffic, shifts, scheduled orders, delivery estimates)
+- Accepted revision: fbd91d5cb3818ce120e796d937ec26981641240b (optimizer candidate 1)
+- Reference revision (gate 1): c3053c47f664842ff60da27afa03a89f131ed405
+- Verdicts: 2 PASS (reference, optimizer c1), 1 BLOCK (184a7dd, S2.8 first stop of a moving courier flipped, fixed in c3053c4). Rounds: implementer 3 candidates, optimizer 1 (three further tuning variants measured lower).
+- Measured gain over the spec starting policy (optimizer holdout, 12 seeds/class, 0 broken): small +12.7, typical +15.3, largest +14.3, mean +14.07; verifier's seeds mean +14.6. Worst p99 261.2 ms in the 2 vCPU container.
+- Isolated harness: stage 3 pass; accept_check ACCEPTABLE (plan/stage-3/accept.txt).
+- Time: opened 2026-12-02T11:38:17Z, accepted about 2026-12-02T13:58Z.
+- Open: held-day score not observable locally; p99 margin of the burst line is 261 ms vs a 300 ms optimizer ceiling; stage-4 line fails as expected (not opened).
