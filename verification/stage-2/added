@@ -7,3 +7,31 @@ suite/added/r14b_just_idled_in_routes.py
   MUST be listed in `routes` with empty stops; omission is allowed only when its route is
   unchanged. The sealed S2.7/S2.12 checks verify `routes` is present and well-shaped but
   did not assert the just-idled case.
+
+suite/added/corrections.py
+  Reason: the sealed checks listed below had wrong setups/assertions, found against the
+  first candidate (1ca8e29), which was otherwise correct. Two systematic defects:
+  (1) `tiny_fixture` minted courier tokens "ctok1", "ctok2", ... while `report()` sends
+  CTOK="ctok", so every check that reported to a `tiny_fixture` courier got 401;
+  (2) `route_pickup_before_dropoff` flagged an already-picked-up order's lone dropoff as
+  "dropoff before pickup", which is wrong (S2.5: a picked order keeps only its dropoff).
+  Also an event typo ("pickup" for "picked_up") in S2.7 and two undeliverable scenarios.
+
+## Withdrawn sealed checks (corrected in suite/added/corrections.py)
+- S2.2  (holds_le_capacity) — placed dropoffs x=1,11,21,31,41; the last two are correctly
+  refused (undeliverable with capacity 2), so expecting 201 was wrong. Corrected to
+  deliverable dropoffs x=1..5.
+- S2.4  (invariant4) — reused stage-1's undeliverable-o2 setup (second restaurant, prep 0);
+  the plan-of-stops policy correctly refuses an order whose pickup would be after its
+  promised_by, so the check crashed with KeyError('order'). Corrected to a same-restaurant
+  two-order scenario where o2 is deliverable after o1.
+- S2.7  (routes_array) — tiny_fixture token bug (401) and report event "pickup" instead of
+  "picked_up" (422). Corrected.
+- S2.8  (on_its_way) — tiny_fixture token bug (401) and route_pickup_before_dropoff too
+  strict for the already-picked first order. Corrected with route_valid2.
+- S2.10 (report_first_stop) — tiny_fixture token bug. Corrected.
+- S2.11 (wrong_state_nonfirst) — tiny_fixture token bug. Corrected.
+- S2.17 (shared_travel) — tiny_fixture token bug. Corrected.
+- S2.22 (import_roundtrip) — tiny_fixture token bug (the picked_up report silently 401'd,
+  so the imported state was "dispatched" not "picked_up") and route_pickup_before_dropoff
+  too strict. Corrected with route_valid2.
