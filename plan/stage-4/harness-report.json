@@ -1,0 +1,118 @@
+{
+  "revision": "6c5e99121cec543b4082756c9fef5444422740fd",
+  "track": "dispatch",
+  "stages": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": "pass"
+  },
+  "highest_contiguous": 4,
+  "started_at": "2026-12-02T22:42:25.012489+00:00",
+  "finished_at": "2026-12-02T22:42:38.985255+00:00",
+  "schema_version": 2,
+  "run_id": "e6ddaecfecee4fe29431eb4e2df5fcd6",
+  "mode": "isolated",
+  "provenance": "working-tree",
+  "state": "completed",
+  "pytest_args": [],
+  "suite_digest": "0b08767563b90f72dcbd7aa819f0a1ab7c9bb9f2ca5ede7b9c7f24b6f80a82aa",
+  "suite_digests": {
+    "1": "395c1da426040c79a90634f470083ece66b476995bfad51f1fe5f8f54bbdb4be",
+    "2": "e31287778d532af207f27a5c79bdcdfcd8dabb21f77b5ca5025bb838215151cd",
+    "3": "8c6300aea7f479d5afae1070f74d13476b6c20c3e9f27491d20ec8447722b18c",
+    "4": "9aa854588d24dda38a01acad2534c5706fe9ad960080ca70b81c3cedb4ac0e2f"
+  },
+  "checks": {
+    "1": {
+      "collected": 5,
+      "passed": 5,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_1/test_sample.py": {
+          "passed": 5,
+          "total": 5
+        }
+      }
+    },
+    "2": {
+      "collected": 6,
+      "passed": 6,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_2/test_sample.py": {
+          "passed": 6,
+          "total": 6
+        }
+      }
+    },
+    "3": {
+      "collected": 6,
+      "passed": 6,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_3/test_sample.py": {
+          "passed": 6,
+          "total": 6
+        }
+      }
+    },
+    "4": {
+      "collected": 6,
+      "passed": 6,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_4/test_sample.py": {
+          "passed": 6,
+          "total": 6
+        }
+      }
+    }
+  },
+  "implementation_stage": "4",
+  "overshoot": null,
+  "claimed_stage": "4",
+  "share": 1.0,
+  "upgrade_sources": {
+    "2": {
+      "folder": "/Users/baruchyankvtz/dev/band-work/r06/checks/acc-s4-clone/stage-1",
+      "revision": "6c5e99121cec543b4082756c9fef5444422740fd"
+    },
+    "3": {
+      "folder": "/Users/baruchyankvtz/dev/band-work/r06/checks/acc-s4-clone/stage-2",
+      "revision": "6c5e99121cec543b4082756c9fef5444422740fd"
+    },
+    "4": {
+      "folder": "/Users/baruchyankvtz/dev/band-work/r06/checks/acc-s4-clone/stage-3",
+      "revision": "6c5e99121cec543b4082756c9fef5444422740fd"
+    }
+  }
+}

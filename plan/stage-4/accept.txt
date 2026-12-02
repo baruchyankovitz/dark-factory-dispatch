@@ -1,0 +1,8 @@
+ok    stage-4/ complete at the revision and unchanged since
+ok    stage-3/ accepted and unchanged
+ok    suite sealed once, before every verdict, and unchanged since (sealed after the first product change)
+ok    verifier PASS on exactly this revision
+ok    harness claims stage 4 in isolated mode on this revision
+FAIL  [verifier] no fault test for the stage (verification/stage-4/faults.md)
+FAIL  [optimizer] measure/stage-4/report-6c5e99121cec543b4082756c9fef5444422740fd.json: p99 600.7 ms is over 30% of the 1000 ms limit
+NOT ACCEPTABLE stage 4 revision 6c5e99121cec543b4082756c9fef5444422740fd
