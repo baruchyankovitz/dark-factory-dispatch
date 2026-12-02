@@ -73,14 +73,15 @@ def _active_plans(st, now):
             if not st.couriers[cid]["offline"]]
 
 
-def plan_order(st, oid, now, plans=None):
+def plan_order(st, oid, now, plans=None, retry=False):
     """Try to plan a placed order in some courier's plan, as for a newly placed order.
     Returns whether it was planned; if not it is left unplanned. `plans` are the active plans
-    already built for `now`; the plan that takes the order is rebuilt in them."""
+    already built for `now`; the plan that takes the order is rebuilt in them. `retry` is True
+    only for an order displaced by an offline report or an undo."""
     if plans is None:
         plans = _active_plans(st, now)
     choice = policy.place(plans, tuple(stop_of(st, oid, a) for a in stops_of(st.orders[oid])),
-                          st.traffic)
+                          st.traffic, retry=retry)
     if choice is None:
         st.unplanned.add(oid)
         return False
@@ -112,7 +113,7 @@ def retry(st, oids, now):
     """Try each order in the plans as a newly placed order is, earliest promised_by first."""
     plans = _active_plans(st, now)
     for oid in sorted(oids, key=lambda i: (st.orders[i]["promised_by"], int(i[1:]))):
-        plan_order(st, oid, now, plans)
+        plan_order(st, oid, now, plans, retry=True)
 
 
 def try_place(st, customer_id, rid, drop, price, at, scheduled=None, second=None):
