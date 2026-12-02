@@ -1,0 +1,222 @@
+{
+ "url": "http://127.0.0.1:18080",
+ "limit_ms": 1000,
+ "day": {
+  "seconds": 56.4,
+  "refused": 1425,
+  "value": 31982580,
+  "length": 50400,
+  "export": {
+   "export_s": 0.14,
+   "bytes": 9825977,
+   "import_s": 1.13,
+   "import_status": 204
+  },
+  "max_at": 53958
+ },
+ "dense": {
+  "seconds": 49.4,
+  "refused": 2565,
+  "value": 19903204,
+  "length": 9000,
+  "export": {
+   "export_s": 0.09,
+   "bytes": 7241284,
+   "import_s": 0.45,
+   "import_status": 204
+  },
+  "max_at": 17028
+ },
+ "slow": {
+  "seconds": 19.3,
+  "refused": 4516,
+  "value": 5409537,
+  "length": 9000,
+  "export": {
+   "export_s": 0.03,
+   "bytes": 2330193,
+   "import_s": 0.13,
+   "import_status": 204
+  },
+  "max_at": 16766
+ },
+ "burst": {
+  "orders_after_burst": {
+   "at": 1000,
+   "accepted": 548,
+   "delivered": 0,
+   "value": 0,
+   "restaurant_total": 0,
+   "courier_total": 0,
+   "platform_total": 0
+  }
+ },
+ "ops": {
+  "GET /console": {
+   "n": 3,
+   "p50_ms": 2.0,
+   "p99_ms": 2.2,
+   "max_ms": 2.2
+  },
+  "GET /couriers": {
+   "n": 60,
+   "p50_ms": 3.2,
+   "p99_ms": 6.6,
+   "max_ms": 6.6
+  },
+  "GET /ledger limit=200": {
+   "n": 34,
+   "p50_ms": 2.9,
+   "p99_ms": 5.4,
+   "max_ms": 5.4
+  },
+  "GET /orders limit=1": {
+   "n": 900,
+   "p50_ms": 2.3,
+   "p99_ms": 4.4,
+   "max_ms": 19.8
+  },
+  "GET /orders limit=200": {
+   "n": 34,
+   "p50_ms": 4.5,
+   "p99_ms": 6.8,
+   "max_ms": 6.8
+  },
+  "GET /orders limit=50": {
+   "n": 131,
+   "p50_ms": 3.0,
+   "p99_ms": 6.6,
+   "max_ms": 6.9
+  },
+  "GET /orders/{id}?as_of": {
+   "n": 1464,
+   "p50_ms": 26.4,
+   "p99_ms": 52.2,
+   "max_ms": 126.5
+  },
+  "GET /summary": {
+   "n": 150,
+   "p50_ms": 3.3,
+   "p99_ms": 9.1,
+   "max_ms": 9.5
+  },
+  "GET /summary?as_of": {
+   "n": 1464,
+   "p50_ms": 26.5,
+   "p99_ms": 53.3,
+   "max_ms": 103.7
+  },
+  "burst POST /orders": {
+   "n": 1500,
+   "p50_ms": 166.1,
+   "p99_ms": 261.2,
+   "max_ms": 284.0
+  },
+  "day POST /couriers/{id}/reports": {
+   "n": 7150,
+   "p50_ms": 2.3,
+   "p99_ms": 8.2,
+   "max_ms": 143.3
+  },
+  "day POST /orders": {
+   "n": 5000,
+   "p50_ms": 5.0,
+   "p99_ms": 11.4,
+   "max_ms": 90.2
+  },
+  "day POST /ticks": {
+   "n": 899,
+   "p50_ms": 2.2,
+   "p99_ms": 8.2,
+   "max_ms": 33.4
+  },
+  "dense POST /couriers/{id}/reports": {
+   "n": 4870,
+   "p50_ms": 2.4,
+   "p99_ms": 7.1,
+   "max_ms": 42.3
+  },
+  "dense POST /orders": {
+   "n": 5000,
+   "p50_ms": 6.1,
+   "p99_ms": 10.5,
+   "max_ms": 58.1
+  },
+  "dense POST /ticks": {
+   "n": 283,
+   "p50_ms": 2.5,
+   "p99_ms": 5.0,
+   "max_ms": 5.7
+  },
+  "eta GET /orders limit=200": {
+   "n": 300,
+   "p50_ms": 25.0,
+   "p99_ms": 45.6,
+   "max_ms": 86.0
+  },
+  "eta GET /orders limit=50": {
+   "n": 300,
+   "p50_ms": 24.9,
+   "p99_ms": 62.8,
+   "max_ms": 76.4
+  },
+  "eta GET /orders/{id}": {
+   "n": 300,
+   "p50_ms": 24.3,
+   "p99_ms": 48.6,
+   "max_ms": 74.4
+  },
+  "slow POST /couriers/{id}/reports": {
+   "n": 968,
+   "p50_ms": 2.0,
+   "p99_ms": 5.1,
+   "max_ms": 12.2
+  },
+  "slow POST /orders": {
+   "n": 5000,
+   "p50_ms": 3.1,
+   "p99_ms": 5.1,
+   "max_ms": 33.1
+  },
+  "slow POST /ticks": {
+   "n": 279,
+   "p50_ms": 2.0,
+   "p99_ms": 4.6,
+   "max_ms": 7.0
+  },
+  "storm GET /couriers/{id}": {
+   "n": 400,
+   "p50_ms": 58.2,
+   "p99_ms": 80.2,
+   "max_ms": 85.1
+  },
+  "storm GET /orders": {
+   "n": 400,
+   "p50_ms": 58.7,
+   "p99_ms": 79.9,
+   "max_ms": 84.7
+  },
+  "storm GET /summary": {
+   "n": 400,
+   "p50_ms": 59.0,
+   "p99_ms": 81.9,
+   "max_ms": 87.3
+  },
+  "storm POST /orders": {
+   "n": 400,
+   "p50_ms": 59.0,
+   "p99_ms": 82.0,
+   "max_ms": 85.9
+  },
+  "storm POST /ticks": {
+   "n": 400,
+   "p50_ms": 60.0,
+   "p99_ms": 79.4,
+   "max_ms": 85.4
+  }
+ },
+ "p99_ms": 261.2,
+ "errors": 0,
+ "error_samples": [],
+ "docker_stats": "94.81MiB / 3GiB 0.20%"
+}
