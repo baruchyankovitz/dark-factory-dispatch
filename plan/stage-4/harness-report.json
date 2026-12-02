@@ -1,5 +1,5 @@
 {
-  "revision": "6c5e99121cec543b4082756c9fef5444422740fd",
+  "revision": "acb62ba166e30218f4afc7932c397806e5eb07b7",
   "track": "dispatch",
   "stages": {
     "1": "pass",
@@ -8,10 +8,10 @@
     "4": "pass"
   },
   "highest_contiguous": 4,
-  "started_at": "2026-12-02T22:42:25.012489+00:00",
-  "finished_at": "2026-12-02T22:42:38.985255+00:00",
+  "started_at": "2026-12-02T23:24:56.263355+00:00",
+  "finished_at": "2026-12-02T23:25:09.326194+00:00",
   "schema_version": 2,
-  "run_id": "e6ddaecfecee4fe29431eb4e2df5fcd6",
+  "run_id": "633a5b4551904b05917fa03d6bf7d0b3",
   "mode": "isolated",
   "provenance": "working-tree",
   "state": "completed",
@@ -103,16 +103,16 @@
   "share": 1.0,
   "upgrade_sources": {
     "2": {
-      "folder": "/Users/baruchyankvtz/dev/band-work/r06/checks/acc-s4-clone/stage-1",
-      "revision": "6c5e99121cec543b4082756c9fef5444422740fd"
+      "folder": "/Users/baruchyankvtz/dev/band-work/r06/checks/acc-s4b-clone/stage-1",
+      "revision": "acb62ba166e30218f4afc7932c397806e5eb07b7"
     },
     "3": {
-      "folder": "/Users/baruchyankvtz/dev/band-work/r06/checks/acc-s4-clone/stage-2",
-      "revision": "6c5e99121cec543b4082756c9fef5444422740fd"
+      "folder": "/Users/baruchyankvtz/dev/band-work/r06/checks/acc-s4b-clone/stage-2",
+      "revision": "acb62ba166e30218f4afc7932c397806e5eb07b7"
     },
     "4": {
-      "folder": "/Users/baruchyankvtz/dev/band-work/r06/checks/acc-s4-clone/stage-3",
-      "revision": "6c5e99121cec543b4082756c9fef5444422740fd"
+      "folder": "/Users/baruchyankvtz/dev/band-work/r06/checks/acc-s4b-clone/stage-3",
+      "revision": "acb62ba166e30218f4afc7932c397806e5eb07b7"
     }
   }
 }

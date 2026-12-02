@@ -22,3 +22,12 @@ Stage 3 (traffic, shifts, scheduled orders, delivery estimates)
 - Isolated harness: stage 3 pass; accept_check ACCEPTABLE (plan/stage-3/accept.txt).
 - Time: opened 2026-12-02T11:38:17Z, accepted about 2026-12-02T13:58Z.
 - Open: held-day score not observable locally; p99 margin of the burst line is 261 ms vs a 300 ms optimizer ceiling; stage-4 line fails as expected (not opened).
+
+Stage 4 (cancellations, offline couriers, undo, two-restaurant orders)
+- Accepted revision: acb62ba166e30218f4afc7932c397806e5eb07b7 (optimizer candidate 3, over the implementer's engine changes 6c5e991, 6972fd8, aff0f63)
+- Reference revision (gate 1): c257e467b8ed7d82fdb6593095e9dd9953504fb2
+- Verdicts: 6 PASS (reference, 0b6b1b8, 1b3362f, 6c5e991, 6972fd8, acb62ba), 0 BLOCK. Rounds: implementer 3 candidates (I1-I3, complete, two engine speedups), optimizer 3.
+- Measured gain over the spec starting policy (optimizer holdout, 12 seeds/class, 0 broken): small +12.22, typical +13.97, largest +13.16, mean +13.12; verifier's own seeds mean +12.03. Worst p99 246 ms (50 offline reports in flight, 2 vCPU container); the first acceptance check on 6c5e991 failed on p99 601 ms (>300 ms) and a missing fault test, fixed by a targeted bounded search for displaced-order retries (gain cost about 0.25) and engine plan caching.
+- Isolated harness: stage 4 pass; accept_check ACCEPTABLE (plan/stage-4/accept.txt).
+- Time: opened 2026-12-02T20:13:09Z, accepted about 2026-12-02T23:25Z.
+- Open: held-day score not observable locally; undo of a pre-import report on a courier imported from an earlier-stage export is 409 wrong_state (no undo record); 50 simultaneous offlines of loaded couriers remain the slowest line (246 ms).
