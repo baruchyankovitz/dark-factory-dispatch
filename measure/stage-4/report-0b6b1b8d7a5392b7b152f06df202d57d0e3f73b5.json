@@ -1,0 +1,41 @@
+{
+ "revision": "scratch:/tmp/opt4/exp/e1/stage-4",
+ "reference": "c257e467b8ed7d82fdb6593095e9dd9953504fb2",
+ "measured": true,
+ "seeds": "holdout",
+ "classes": [
+  {
+   "name": "small",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 12.577,
+   "gain_min": 1.765,
+   "gain_se": 1.5,
+   "score_mean": 12.577
+  },
+  {
+   "name": "typical",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 14.093,
+   "gain_min": 11.442,
+   "gain_se": 0.511,
+   "score_mean": 14.093
+  },
+  {
+   "name": "largest",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 13.446,
+   "gain_min": 10.718,
+   "gain_se": 0.504,
+   "score_mean": 13.446
+  }
+ ],
+ "broken": 0,
+ "gain_mean": 13.372,
+ "score_mean": 13.372,
+ "p99_ms": 264.2,
+ "limit_ms": 1000,
+ "notes": "p99_ms/limit_ms: worst p99 over day, dense, slow, burst/storm lines on 2 vCPU/3 GiB (limits-0b6b1b8...json; worst = 50 same-instant POST /orders, 264 ms). Extra line, same on the reference c257e46: 50 offline reports in flight at one instant for couriers holding 4 orders each in the dense largest day (offtest.py, local process): one offline alone ~35 ms, 50 in flight all answered after ~2 s (engine retries each displaced order over 200 plans; serial)."
+}

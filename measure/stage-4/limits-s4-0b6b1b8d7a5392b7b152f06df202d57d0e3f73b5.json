@@ -1,0 +1,75 @@
+{
+ "url": "http://127.0.0.1:18080",
+ "limit_ms": 1000,
+ "s4": {
+  "at": 4500,
+  "couriers_holding": 188,
+  "cancel_candidates": 158
+ },
+ "ops": {
+  "s4 POST /orders/{id}/cancel": {
+   "n": 50,
+   "p50_ms": 33.1,
+   "p99_ms": 40.6,
+   "max_ms": 40.6
+  },
+  "s4 POST report [offline]": {
+   "n": 50,
+   "p50_ms": 998.7,
+   "p99_ms": 1009.1,
+   "max_ms": 1009.1
+  },
+  "s4day POST /couriers/{id}/reports [delivered]": {
+   "n": 731,
+   "p50_ms": 2.8,
+   "p99_ms": 9.7,
+   "max_ms": 36.8
+  },
+  "s4day POST /couriers/{id}/reports [offline]": {
+   "n": 12,
+   "p50_ms": 18.4,
+   "p99_ms": 52.5,
+   "max_ms": 52.5
+  },
+  "s4day POST /couriers/{id}/reports [picked_up]": {
+   "n": 1064,
+   "p50_ms": 2.7,
+   "p99_ms": 9.7,
+   "max_ms": 84.2
+  },
+  "s4day POST /couriers/{id}/reports [second_picked_up]": {
+   "n": 137,
+   "p50_ms": 2.7,
+   "p99_ms": 8.7,
+   "max_ms": 17.1
+  },
+  "s4day POST /couriers/{id}/reports [undo]": {
+   "n": 23,
+   "p50_ms": 3.1,
+   "p99_ms": 14.3,
+   "max_ms": 14.3
+  },
+  "s4day POST /orders": {
+   "n": 3045,
+   "p50_ms": 7.5,
+   "p99_ms": 16.7,
+   "max_ms": 132.9
+  },
+  "s4day POST /orders/{id}/cancel": {
+   "n": 88,
+   "p50_ms": 2.5,
+   "p99_ms": 7.4,
+   "max_ms": 7.4
+  },
+  "s4day POST /ticks": {
+   "n": 74,
+   "p50_ms": 2.5,
+   "p99_ms": 5.5,
+   "max_ms": 5.5
+  }
+ },
+ "p99_ms": 1009.1,
+ "errors": 0,
+ "error_samples": [],
+ "docker_stats": "46.38MiB / 3GiB 0.34%"
+}

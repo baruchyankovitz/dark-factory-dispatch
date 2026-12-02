@@ -205,7 +205,7 @@ def phase_s4(url, rec, seed):
     at = world.accepted_at
     out = {"at": at}
     held = [(cid, c) for cid, c in world.couriers.items()
-            if c["held"] and not c["offline"] and not c["moving"] and not c["mistaken"]]
+            if c["held"] and not c["offline"] and not c["mistaken"]]  # the service does not check the app's rule
     held.sort(key=lambda kv: -len(kv[1]["held"]))
     out["couriers_holding"] = len(held)
     clients = [httpx.Client(base_url=url) for _ in range(50)]
