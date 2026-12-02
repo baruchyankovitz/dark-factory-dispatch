@@ -27,3 +27,16 @@ the rest in the engine (a courier_plan rebuild of all 200 couriers per retried o
 Speed variants of place() (not decisions): nearest-40 plans +11.2 / +9.2 / +3.6 (reverted); plan-level upper bound (inexact, 9/24 days differ); rejoin-the-plan shortcut (slower).
 Plateau as in stage 3. In candidate 2's days accepted orders are ~72 % of prices, on-time ~41 %, value ~62 %: the refused 28 % is the main loss, lateness costs ~9 points.
 Cancelled orders are ~ the undelivered ones (no accepted order is left unplanned at the end).
+
+## 300 ms on the 50-offline-in-flight line (exactness required: identical values on the 60 days)
+Container p99 of that line: 0b6b1b8 1009 ms, 1b3362f 728, 6c5e991 601, 6972fd8 590. Per offline request ~12 ms, of which place() (about 5 calls x 2-3 ms over ~200 plans) is ~80 % after the engine fixes.
+| variant | result |
+|---|---|
+| e3: candidate-level price-sum bound, plans nearest first | exact (24/24 days identical), no faster |
+| e4: rejoin-the-plan shortcut in the suffix finish | exact, slower |
+| e5: plan-level bound from the shortest travel only | not exact (9/24 differ): a later departure can meet a lower rate |
+| e14: plan-level bound = new order's value at the lowest-rate arrival + what the plan's other orders are short of their price (valid), plans searched best-bound first, ties exact | exact (24/24), slower (3.2 vs 2.2 ms per place call): bound too loose to prune |
+| e15: e14 + skip plans whose bound is below the least accept share (50 %) | exact (24/24), slower than e7 |
+| e16: search only the K best-bound plans, K=30 / 60 | mean gain -14.3 / +6.1: ruins value |
+| nearest-40 plans by reach | +11.2/+9.2/+3.6: loses value |
+Conclusion: with identical decisions the best is 6972fd8 (590 ms); a further 2x needs a different search (not exact), which loses value on the largest days.
