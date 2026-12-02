@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dispatch console</title>
+<style>
+  :root { --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px;
+          --ink: #1f2933; --muted: #616e7c; --line: #d9dee3; --bg: #f5f7fa; --card: #fff;
+          --accent: #1565c0; --error: #b42318; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  [hidden] { display: none !important; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: var(--s3); }
+  h1 { font-size: 20px; margin: 0 0 var(--s3); }
+  h2 { font-size: 16px; margin: 0 0 var(--s2); }
+  main { max-width: 960px; margin: 0 auto; padding: var(--s3); }
+  form, .bar { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: end; }
+  label { display: flex; flex-direction: column; gap: var(--s1); color: var(--muted); font-size: 12px; }
+  input, select, button { font: inherit; padding: var(--s2) var(--s3); border: 1px solid var(--line);
+                          border-radius: 6px; background: var(--card); min-height: 36px; }
+  input { min-width: 220px; }
+  button { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
+  button.secondary { background: var(--card); color: var(--accent); }
+  button:disabled { opacity: .6; cursor: wait; }
+  .error { margin-top: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--error);
+           color: var(--error); border-radius: 6px; background: #fff5f4; }
+  .note { color: var(--muted); margin: var(--s3) 0; }
+  section { margin-top: var(--s4); }
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s2); }
+  .stat, .row { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: var(--s2) var(--s3); }
+  .stat b { display: block; font-size: 20px; }
+  .stat span.k { color: var(--muted); font-size: 12px; }
+  .rows { display: grid; gap: var(--s2); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); align-items: baseline; }
+  .row .id { font-weight: 600; min-width: 64px; }
+  .row .wide { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; color: var(--muted); }
+  .pill { padding: 0 var(--s2); border-radius: 10px; background: #e8eef7; color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dispatch console</h1>
+  <form id="open-form" aria-label="Open the day">
+    <label>Ops token <input data-testid="console-token" type="password" autocomplete="off" aria-label="Ops token"></label>
+    <button type="submit" data-testid="console-open">Open</button>
+    <button type="button" class="secondary" data-testid="console-refresh">Refresh</button>
+  </form>
+  <div class="error" role="alert" data-testid="console-error" hidden></div>
+</header>
+<main>
+    <div class="bar" style="margin-bottom:var(--s3)">
+      <label>Status
+        <select data-testid="orders-status" aria-label="Order status filter">
+          <option value="">All orders</option>
+          <option value="placed">placed</option>
+          <option value="dispatched">dispatched</option>
+          <option value="picked_up">picked_up</option>
+          <option value="delivered">delivered</option>
+        </select>
+      </label>
+    </div>
+  <p class="note" id="state">Enter the ops token and press Open to read the day.</p>
+  <section id="summary-box" aria-label="Summary" hidden>
+    <h2>Summary</h2>
+    <div class="summary" id="summary"></div>
+  </section>
+  <section aria-label="Couriers" id="couriers-box" hidden>
+    <h2>Couriers</h2>
+    <div class="rows" data-testid="couriers"></div>
+  </section>
+  <section aria-label="Orders" id="orders-box" hidden>
+    <h2>Orders</h2>
+    <p class="note" id="orders-note"></p>
+    <div class="rows" data-testid="orders"></div>
+  </section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var $ = function (t) { return document.querySelector('[data-testid="' + t + '"]'); };
+  var token = $("console-token"), openBtn = $("console-open"), refreshBtn = $("console-refresh");
+  var errorBox = $("console-error"), couriers = $("couriers"), orders = $("orders");
+  var filter = $("orders-status"), state = document.getElementById("state");
+  var boxes = ["summary-box", "couriers-box", "orders-box"].map(function (i) { return document.getElementById(i); });
+  var summaryBox = document.getElementById("summary");
+  var seq = 0;
+
+  function el(tag, cls, text, testid) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    if (testid) e.setAttribute("data-testid", testid);
+    return e;
+  }
+  function clearDay() {
+    summaryBox.replaceChildren(); couriers.replaceChildren(); orders.replaceChildren();
+    document.getElementById("orders-note").textContent = "";
+    boxes.forEach(function (b) { b.hidden = true; });
+  }
+  function fail(message) {
+    clearDay();
+    errorBox.textContent = message; errorBox.hidden = false;
+    state.textContent = "The day is not shown.";
+  }
+  function get(path) {
+    return fetch(path, { headers: { Authorization: "Bearer " + token.value } }).then(function (r) {
+      if (!r.ok) { var e = new Error("status " + r.status); e.status = r.status; throw e; }
+      return r.json();
+    });
+  }
+  function routeText(route) {
+    return route.map(function (s) { return s.action + " " + s.order_id; }).join(" > ");
+  }
+  function renderSummary(s) {
+    summaryBox.replaceChildren();
+    [["at", "Time of day (s)"], ["accepted", "Accepted"], ["delivered", "Delivered"], ["value", "Value"]]
+      .forEach(function (f) {
+        var box = el("div", "stat");
+        box.appendChild(el("span", "k", f[1]));
+        box.appendChild(el("b", "", String(s[f[0]]), "summary-" + f[0]));
+        summaryBox.appendChild(box);
+      });
+  }
+  function renderCouriers(list) {
+    couriers.replaceChildren();
+    list.forEach(function (c) {
+      var row = el("div", "row", undefined, "courier-" + c.courier_id);
+      row.appendChild(el("span", "id", c.courier_id));
+      row.appendChild(el("span", "pill", c.status, "courier-" + c.courier_id + "-status"));
+      row.appendChild(el("span", "", c.order_ids.length + "/" + c.capacity, "courier-" + c.courier_id + "-load"));
+      row.appendChild(el("span", "wide", routeText(c.route), "courier-" + c.courier_id + "-route"));
+      couriers.appendChild(row);
+    });
+  }
+  function renderOrders(body) {
+    orders.replaceChildren();
+    body.orders.forEach(function (o) {
+      var row = el("div", "row", undefined, "order-" + o.order_id);
+      row.appendChild(el("span", "id", o.order_id));
+      row.appendChild(el("span", "pill", o.status, "order-" + o.order_id + "-status"));
+      row.appendChild(el("span", "wide", o.courier_id || "", "order-" + o.order_id + "-courier"));
+      orders.appendChild(row);
+    });
+    document.getElementById("orders-note").textContent = body.orders.length
+      ? "Showing the first " + body.orders.length + " orders" + (body.has_more ? " (more exist)." : ".")
+      : "No orders with this status.";
+  }
+
+  function load() {
+    var mine = ++seq;
+    openBtn.disabled = refreshBtn.disabled = true;
+    state.textContent = "Loading…";
+    var q = "/orders?limit=50" + (filter.value ? "&status=" + encodeURIComponent(filter.value) : "");
+    Promise.all([get("/summary"), get("/couriers"), get(q)]).then(function (r) {
+      if (mine !== seq) return;
+      errorBox.hidden = true;
+      renderSummary(r[0]); renderCouriers(r[1].couriers); renderOrders(r[2]);
+      boxes.forEach(function (b) { b.hidden = false; });
+      state.textContent = "Day read at second " + r[0].at + ".";
+    }).catch(function (e) {
+      if (mine !== seq) return;
+      fail(e.status === 401 || e.status === 403 ? "That is not the ops token."
+           : "The day could not be read (" + e.message + "). Try again.");
+    }).then(function () { if (mine === seq) openBtn.disabled = refreshBtn.disabled = false; });
+  }
+
+  document.getElementById("open-form").addEventListener("submit", function (ev) { ev.preventDefault(); load(); });
+  refreshBtn.addEventListener("click", load);
+  filter.addEventListener("change", function () { if (!boxes[0].hidden) load(); });
+})();
+</script>
+</body>
+</html>
