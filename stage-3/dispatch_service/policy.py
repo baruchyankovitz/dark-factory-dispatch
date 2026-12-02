@@ -16,6 +16,7 @@ select_dispatches(plans, now, traffic) -> [(courier_id, order_id), ...]
 `plans` is a sequence of CourierPlan. Locations are (x, y) tuples. `traffic` is a tuple of
 (from, seconds_per_block) rows, rising by `from`, the first at 0.
 """
+from bisect import bisect_right
 from collections import namedtuple
 
 from .money import delivered_value
@@ -34,11 +35,7 @@ DISPATCH_WINDOW = 1800
 
 def _dist(traffic, t, a, b):
     """travel_seconds: the rate in force at the moment of leaving, t."""
-    rate = traffic[0][1]
-    for start, spb in traffic:
-        if start > t:
-            break
-        rate = spb
+    rate = traffic[max(bisect_right(traffic, (t, 1 << 60)) - 1, 0)][1]
     return rate * (abs(a[0] - b[0]) + abs(a[1] - b[1]))
 
 
