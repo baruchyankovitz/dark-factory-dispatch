@@ -1,6 +1,14 @@
 # Added checks (post-seal). Sealed files under suite/ and the seal never change.
 
 ## Added files
+suite/added/console_browser.py
+  Reason: S3.26 (courier-{id}-shift) and the S2.23-26 console states render client-side,
+  so the sealed HTTP-only S3.26 check can only see that /console references a shift
+  display, not the rendered cells. This drives a real browser (playwright/chromium) at
+  375 px and desktop: before-open emptiness, wrong-token error, correct-token day, the
+  shift cells (3600-28800 / empty), load/route cells, and no horizontal overflow; writes
+  screenshots to verification/stage-3/screens/.
+
 suite/added/corrections.py
   Reason: rulings R13/R9b plus three sealed checks whose setups were wrong, all found
   against the first complete candidate (184a7dd), which was otherwise correct.
