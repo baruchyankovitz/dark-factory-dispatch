@@ -17,21 +17,36 @@ suite/added/corrections.py
   "dropoff before pickup", which is wrong (S2.5: a picked order keeps only its dropoff).
   Also an event typo ("pickup" for "picked_up") in S2.7 and two undeliverable scenarios.
 
-## Withdrawn sealed checks (corrected in suite/added/corrections.py)
+suite/added/shared_travel_floor.py
+  Reason: S2.17's "blocks not divisible by n (floor per order)" worst-case line. The
+  corrected S2.17 scenario used capacity 2, where 10*blocks is always even, so floor ==
+  ceil and a ceil bug would go unnoticed. This check uses capacity 4 with four far, stacked
+  dropoffs so the courier carries all four (n=4) and a leg has odd blocks; it fails on a
+  ceil implementation (verified against a planted ceil fault).
+
+suite/added/console_browser.py
+  Reason: the console renders client-side. The sealed S2.24/S2.25 checks fetch /console as
+  plain HTML, so they cannot see JS-rendered summary-* fields or courier/order rows and
+  wrongly fail a correct CSR console. This check drives a real browser (playwright/chromium)
+  through every state at 375 px and desktop.
+
+## Withdrawn sealed checks (corrected/replaced in suite/added/)
 - S2.2  (holds_le_capacity) — placed dropoffs x=1,11,21,31,41; the last two are correctly
-  refused (undeliverable with capacity 2), so expecting 201 was wrong. Corrected to
-  deliverable dropoffs x=1..5.
-- S2.4  (invariant4) — reused stage-1's undeliverable-o2 setup (second restaurant, prep 0);
-  the plan-of-stops policy correctly refuses an order whose pickup would be after its
-  promised_by, so the check crashed with KeyError('order'). Corrected to a same-restaurant
-  two-order scenario where o2 is deliverable after o1.
+  refused (undeliverable with capacity 2), so expecting 201 was wrong. Corrected in
+  corrections.py to deliverable dropoffs x=1..5.
+- S2.4  (invariant4) — reused stage-1's undeliverable-o2 setup; the plan-of-stops policy
+  correctly refuses it, so the check crashed with KeyError('order'). Corrected in
+  corrections.py to a same-restaurant two-order scenario.
 - S2.7  (routes_array) — tiny_fixture token bug (401) and report event "pickup" instead of
-  "picked_up" (422). Corrected.
+  "picked_up" (422). Corrected in corrections.py.
 - S2.8  (on_its_way) — tiny_fixture token bug (401) and route_pickup_before_dropoff too
-  strict for the already-picked first order. Corrected with route_valid2.
-- S2.10 (report_first_stop) — tiny_fixture token bug. Corrected.
-- S2.11 (wrong_state_nonfirst) — tiny_fixture token bug. Corrected.
-- S2.17 (shared_travel) — tiny_fixture token bug. Corrected.
-- S2.22 (import_roundtrip) — tiny_fixture token bug (the picked_up report silently 401'd,
-  so the imported state was "dispatched" not "picked_up") and route_pickup_before_dropoff
-  too strict. Corrected with route_valid2.
+  strict for the already-picked first order. Corrected in corrections.py with route_valid2.
+- S2.10 (report_first_stop) — tiny_fixture token bug. Corrected in corrections.py.
+- S2.11 (wrong_state_nonfirst) — tiny_fixture token bug. Corrected in corrections.py.
+- S2.17 (shared_travel) — tiny_fixture token bug. Corrected in corrections.py.
+- S2.22 (import_roundtrip) — tiny_fixture token bug (the picked_up report silently 401'd)
+  and route_pickup_before_dropoff too strict. Corrected in corrections.py with route_valid2.
+- S2.24 (console_testids) — HTTP-only; the summary-* testids are JS-rendered. Replaced by
+  console_browser.py.
+- S2.25 (console_initial_state) — HTTP-only; the JS source contains "courier-"/"order-"
+  strings. Replaced by console_browser.py.
