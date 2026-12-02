@@ -1,0 +1,13 @@
+# Added checks (post-seal). Sealed files under suite/ and the seal never change.
+
+## Added files
+suite/added/eta_null_r13.py
+  Reason: RULING R13 (plan/stage-3/map.md @ c2049af) — eta is non-null ONLY when
+  status is `dispatched` or `picked_up`; `placed`, `delivered` and `refused` give
+  null. The sealed S3.24 check asserted delivered => non-null, which R13 reverses.
+  This file replaces S3.24 (placed/dispatched/picked_up/delivered/as_of all
+  covered) and also locks R9b: an unknown field inside a traffic entry => 422.
+
+## Withdrawn sealed checks
+- S3.24 (eta_null_rules in stage3_suite.py) — the "delivered => non-null int"
+  assertion is wrong under R13. Replaced by suite/added/eta_null_r13.py.
