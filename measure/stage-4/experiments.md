@@ -14,3 +14,16 @@ Candidate 1 holdout (12/class) vs c257e46: small +12.6 ± 1.5 (min +1.8), typica
 
 Offline probe (offtest.py, local process, dense largest day at 4,500 s, 188 couriers holding orders): one offline = ~30 ms, of which place() ~4.7 calls x ~3 ms and
 the rest in the engine (a courier_plan rebuild of all 200 couriers per retried order, deepcopy of the response, persistence). engine-retry-plans.diff = scratch patch that builds the plans once per retry (for @implementer).
+
+## Experiments 3-8 on candidate 2 (tuning 8/class; candidate 2 = #1 = mean +12.03: +11.2 / +11.9 / +13.0)
+| # | change | tuning gain small / typical / largest (mean) | kept |
+|---|---|---|---|
+| 3 | Choose the plan and position by net value (gain less 2.0 per scarce second) instead of gain | +10.4 / +11.2 / +9.1 (10.3) | reverted |
+| 3b | Same with half / full weight on the extra seconds for the choice only, acceptance unchanged | 50 %: 11.3; 100 %: 11.7 | reverted |
+| 4 | Tie between equal gains goes to the fewer extra seconds (not the lowest courier_id) | +11.5 / +11.6 / +11.8 (11.7) | reverted (lowest courier_id keeps high ids fresh) |
+| 5 | Plentiful accept share 75 -> 65 % | 11.5 / 12.1 / 11.6 (11.8) | reverted |
+| 6 | Scarce-second cost 2.0 -> 1.5 | 11.9 / 11.1 / 11.2 (11.4) | reverted |
+| 7 | Scarce accept share 50 -> 55 % | 10.0 / 13.3 / 13.2 (12.1) | no: noise (small class falls) |
+Speed variants of place() (not decisions): nearest-40 plans +11.2 / +9.2 / +3.6 (reverted); plan-level upper bound (inexact, 9/24 days differ); rejoin-the-plan shortcut (slower).
+Plateau as in stage 3. In candidate 2's days accepted orders are ~72 % of prices, on-time ~41 %, value ~62 %: the refused 28 % is the main loss, lateness costs ~9 points.
+Cancelled orders are ~ the undelivered ones (no accepted order is left unplanned at the end).
