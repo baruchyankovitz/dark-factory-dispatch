@@ -56,6 +56,17 @@ def _advance(state, stop, plan_held, capacity):
                                                                 arrive)
 
 
+def _plain_end(plan):
+    """When the courier is done with the plan as it stands."""
+    t, p = plan.start_time, plan.start_loc
+    for s in plan.stops:
+        t += _dist(p, s.loc)
+        if s.action == "pickup":
+            t = max(t, s.ready_at)
+        p = s.loc
+    return t
+
+
 def _plain_value(plan):
     """Value of the plan as it stands, whether or not it is still possible."""
     t, p, total = plan.start_time, plan.start_loc, 0
@@ -78,10 +89,13 @@ def _finish(state, stops, held, capacity):
 
 
 def _best_in_plan(plan, pickup, dropoff):
-    """(gain, pickup_pos, dropoff_pos) of the best possible place, or None."""
+    """(gain, pickup_pos, dropoff_pos, extra_seconds) of the best possible place, or None.
+    The place is the one of highest gain; `extra_seconds` is how much later the courier is
+    done with the plan because of the order."""
     stops, cap, held = plan.stops, plan.capacity, frozenset(plan.held)
     n = len(stops)
     base = _plain_value(plan)
+    base_end = _plain_end(plan)
     state = (plan.start_time, plan.start_loc, len(held), 0)
     for k in range(plan.lock):          # the stops that stay in front
         state = _advance(state, stops[k], held, cap) if state else None
@@ -99,7 +113,7 @@ def _best_in_plan(plan, pickup, dropoff):
             if end is not None:
                 gain = end[3] - base
                 if best is None or gain > best[0]:
-                    best = (gain, i, j + 1)
+                    best = (gain, i, j + 1, end[0] - base_end)
             if j < n:
                 mid = _advance(mid, stops[j], held, cap)
         if i < n:
@@ -107,14 +121,45 @@ def _best_in_plan(plan, pickup, dropoff):
     return best
 
 
+# Courier time is scarce when most couriers have work. SCARCE_LOW/SCARCE_HIGH: the percentage of
+# couriers with a non-empty plan at which scarcity starts (0) and is complete (100); between them
+# it grows linearly. When time is plentiful the reference rule applies unchanged.
+SCARCE_LOW = 50
+SCARCE_HIGH = 90
+# Acceptance share of the price: 3/4 when time is plentiful, SCARCE_SHARE percent when scarce.
+PLENTY_SHARE = 75
+SCARCE_SHARE = 50
+# What one second of a courier's time is worth when time is scarce, in hundredths of one unit of
+# value: an order is charged for the seconds it adds to its courier's plan.
+SECOND_COST = 100
+
+
+def _scarcity(plans):
+    """0..100 from what the plans show: the share of couriers that have work."""
+    busy = 100 * sum(1 for p in plans if p.stops) // max(1, len(plans))
+    if busy <= SCARCE_LOW:
+        return 0
+    if busy >= SCARCE_HIGH:
+        return 100
+    return 100 * (busy - SCARCE_LOW) // (SCARCE_HIGH - SCARCE_LOW)
+
+
 def place(plans, order_stops):
+    """The reference choice of place (highest gain; ties: lowest courier_id, earliest pickup
+    position, earliest dropoff position). The order is accepted when its gain, less the
+    courier time it uses, still reaches a share of its price."""
     pickup, dropoff = order_stops
-    best = None  # (gain, courier_id, pickup_pos, dropoff_pos)
+    best = None  # (gain, courier_id, pickup_pos, dropoff_pos, extra_seconds)
     for plan in sorted(plans, key=lambda c: c.courier_id):
         found = _best_in_plan(plan, pickup, dropoff)
         if found is not None and (best is None or found[0] > best[0]):
-            best = (found[0], plan.courier_id, found[1], found[2])
-    if best is None or best[0] * 4 < 3 * dropoff.price:
+            best = (found[0], plan.courier_id) + found[1:]
+    if best is None:
+        return None
+    scarce = _scarcity(plans)
+    share = PLENTY_SHARE + (SCARCE_SHARE - PLENTY_SHARE) * scarce // 100
+    net = best[0] * 100 - SECOND_COST * scarce * best[4] // 100
+    if net < share * dropoff.price:
         return None
     return best[1], best[2], best[3]
 
