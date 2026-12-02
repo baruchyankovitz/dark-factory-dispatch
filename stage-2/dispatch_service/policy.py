@@ -1,103 +1,130 @@
-"""Decision module: the section 12 starting policy.
+"""Decision module: the stage-2 starting policy (a plan of stops per courier).
 
 Pure: no I/O, no clock, no randomness, no hidden state. The same input always
-gives the same decisions. Every search is a fixed loop over the plans and queue positions.
+gives the same decisions.
 
 Interface
 ---------
-place(plans, order) -> (courier_id, position) | None
-    Where to queue a newly placed order, or None to refuse it.
+place(plans, order_stops) -> (courier_id, pickup_pos, dropoff_pos) | None
+    Where to put a newly placed order, or None to refuse it. `order_stops` is
+    (pickup Stop, dropoff Stop). Positions are indexes in the courier's *new* plan.
 select_dispatches(plans) -> [(courier_id, order_id), ...]
-    Which queued order each idle courier is given now.
+    The planned orders each courier with room is given now, pickups first in its plan.
 
-`plans` is a sequence of CourierPlan; `order` is a QueuedOrder.
+`plans` is a sequence of CourierPlan. Locations are (x, y) tuples.
 """
 from collections import namedtuple
 
-from .geo import travel_seconds
 from .money import delivered_value
 
-# loc values are (x, y) tuples.
-QueuedOrder = namedtuple("QueuedOrder", "order_id rloc ready_at dloc promised_by price")
-# idle: courier can be dispatched now. free_at / free_loc: when and where the
-# courier is next free (for an idle courier: now, and where it stands).
-CourierPlan = namedtuple("CourierPlan", "courier_id idle free_at free_loc queue")
+# One stop of a plan. `ready_at` is only meaningful for a pickup.
+Stop = namedtuple("Stop", "order_id action loc ready_at promised_by price")
+# start_time/start_loc: when and where the courier sets out for plans[0] (now, and where it
+# stands, unless it is already on its way). lock: the lowest position a new pickup may take
+# (a courier on its way keeps its next stop). held: ids of the orders the courier holds.
+CourierPlan = namedtuple("CourierPlan", "courier_id capacity held start_time start_loc lock stops")
+
+LATE = 1800
 
 
-def evaluate(free_at, free_loc, queue):
-    """Return (feasible, value) of carrying `queue` in turn."""
-    t, p = free_at, free_loc
-    total = 0
-    feasible = True
-    for o in queue:
-        if t > o.promised_by:
-            feasible = False
-        pickup = max(t + travel_seconds(p, o.rloc), o.ready_at)
-        arrive = pickup + travel_seconds(o.rloc, o.dloc)
-        if arrive - o.promised_by > 1800:
-            feasible = False
-        total += delivered_value(o.price, o.promised_by, arrive)
-        t, p = arrive, o.dloc
-    return feasible, total
+def _dist(a, b):
+    return 20 * (abs(a[0] - b[0]) + abs(a[1] - b[1]))
 
 
-def _run(free_at, free_loc, queue):
-    """Like evaluate, plus the time the courier is free again: (feasible, value, end)."""
-    t, p = free_at, free_loc
-    total = 0
-    feasible = True
-    for o in queue:
-        if t > o.promised_by:
-            feasible = False
-        pickup = max(t + travel_seconds(p, o.rloc), o.ready_at)
-        arrive = pickup + travel_seconds(o.rloc, o.dloc)
-        if arrive - o.promised_by > 1800:
-            feasible = False
-        total += delivered_value(o.price, o.promised_by, arrive)
-        t, p = arrive, o.dloc
-    return feasible, total, t
+def _advance(state, stop, plan_held, capacity):
+    """Make `stop` from `state` = (time, loc, holds, value). None if the plan becomes
+    impossible, else the state after the stop.
+
+    A courier holds an order from its dispatch to its delivery, and an order planned for it
+    is dispatched only when it has room. So the holds count the orders it holds now that
+    are not yet delivered, plus the planned orders picked up and not yet delivered, and a
+    planned order's pickup needs a free place. Orders on board are always among them, so
+    this is the "more orders on board than its capacity" rule made exact."""
+    t, p, holds, total = state
+    if stop.action == "pickup":
+        if t > stop.promised_by:
+            return None
+        if stop.order_id not in plan_held:
+            if holds + 1 > capacity:
+                return None
+            holds += 1
+        return max(t + _dist(p, stop.loc), stop.ready_at), stop.loc, holds, total
+    arrive = t + _dist(p, stop.loc)
+    if arrive - stop.promised_by > LATE:
+        return None
+    return arrive, stop.loc, holds - 1, total + delivered_value(stop.price, stop.promised_by,
+                                                                arrive)
 
 
-# Scarcity of courier time, observed from the queues: queued orders per courier, in percent.
-# Below SCARCE_LOW nothing is scarce and the reference rule applies unchanged; at SCARCE_HIGH
-# and above the full opportunity-cost rule applies; in between it ramps linearly.
-SCARCE_LOW = 60
-SCARCE_HIGH = 100
-# Value of one courier second when time is scarce, in percent of one unit of value.
-SECOND_VALUE_PCT = 150
+def _plain_value(plan):
+    """Value of the plan as it stands, whether or not it is still possible."""
+    t, p, total = plan.start_time, plan.start_loc, 0
+    for s in plan.stops:
+        t += _dist(p, s.loc)
+        if s.action == "pickup":
+            t = max(t, s.ready_at)
+        else:
+            total += delivered_value(s.price, s.promised_by, t)
+        p = s.loc
+    return total
 
 
-def place(plans, order):
-    """Best insertion as in the reference (largest gain, then lowest courier_id, then earliest
-    position).  The order is accepted when its gain, less the courier time it uses (SECOND_VALUE_PCT per
-    second, scaled by scarcity), still reaches a share of its price: 3/4 when time is
-    plentiful, 3/5 when it is scarce."""
-    best = None  # (gain, courier_id, position, extra seconds)
-    queued = 0
+def _finish(state, stops, held, capacity):
+    for s in stops:
+        state = _advance(state, s, held, capacity)
+        if state is None:
+            return None
+    return state
+
+
+def _best_in_plan(plan, pickup, dropoff):
+    """(gain, pickup_pos, dropoff_pos) of the best possible place, or None."""
+    stops, cap, held = plan.stops, plan.capacity, frozenset(plan.held)
+    n = len(stops)
+    base = _plain_value(plan)
+    state = (plan.start_time, plan.start_loc, len(held), 0)
+    for k in range(plan.lock):          # the stops that stay in front
+        state = _advance(state, stops[k], held, cap) if state else None
+    best = None
+    for i in range(plan.lock, n + 1):
+        if state is None:
+            break
+        mid = _advance(state, pickup, held, cap)
+        for j in range(i, n + 1):        # dropoff goes before original stop j
+            if mid is None:
+                break
+            end = _advance(mid, dropoff, held, cap)
+            if end is not None:
+                end = _finish(end, stops[j:], held, cap)
+            if end is not None:
+                gain = end[3] - base
+                if best is None or gain > best[0]:
+                    best = (gain, i, j + 1)
+            if j < n:
+                mid = _advance(mid, stops[j], held, cap)
+        if i < n:
+            state = _advance(state, stops[i], held, cap)
+    return best
+
+
+def place(plans, order_stops):
+    pickup, dropoff = order_stops
+    best = None  # (gain, courier_id, pickup_pos, dropoff_pos)
     for plan in sorted(plans, key=lambda c: c.courier_id):
-        queue = tuple(plan.queue)
-        queued += len(queue)
-        _, base, base_end = _run(plan.free_at, plan.free_loc, queue)
-        for pos in range(len(queue) + 1):
-            candidate = queue[:pos] + (order,) + queue[pos:]
-            feasible, value, end = _run(plan.free_at, plan.free_loc, candidate)
-            if not feasible:
-                continue
-            gain = value - base
-            if best is None or gain > best[0]:
-                best = (gain, plan.courier_id, pos, end - base_end)
-    if best is None:
+        found = _best_in_plan(plan, pickup, dropoff)
+        if found is not None and (best is None or found[0] > best[0]):
+            best = (found[0], plan.courier_id, found[1], found[2])
+    if best is None or best[0] * 4 < 3 * dropoff.price:
         return None
-    gain, courier_id, pos, extra = best
-    scarcity = queued * 100 // len(plans)
-    w = min(100, max(0, (scarcity - SCARCE_LOW) * 100 // (SCARCE_HIGH - SCARCE_LOW)))
-    # gain - 1.5*extra*w/100 >= (3/4 - 3/20*w/100) * price, all times 10000
-    if gain * 10000 - extra * w * SECOND_VALUE_PCT < (7500 - 15 * w) * order.price:
-        return None
-    return courier_id, pos
+    return best[1], best[2], best[3]
 
 
 def select_dispatches(plans):
-    return [(c.courier_id, c.queue[0].order_id)
-            for c in sorted(plans, key=lambda c: c.courier_id)
-            if c.idle and c.queue]
+    out = []
+    for plan in sorted(plans, key=lambda c: c.courier_id):
+        room = plan.capacity - len(plan.held)
+        held = set(plan.held)
+        planned = [s.order_id for s in plan.stops
+                   if s.action == "pickup" and s.order_id not in held]
+        out.extend((plan.courier_id, oid) for oid in planned[:room])
+    return out

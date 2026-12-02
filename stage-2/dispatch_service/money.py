@@ -1,10 +1,9 @@
 """Price split and order value (spec section 9). Pure integer arithmetic."""
-from .geo import blocks
 
-
-def split(price, restaurant_loc, dropoff):
+def split(price, pay):
+    """`pay` is the order's share of the legs it travelled (section 9, shared travel)."""
     restaurant = price * 70 // 100
-    courier = min(600 + 10 * blocks(restaurant_loc, dropoff), price - restaurant)
+    courier = min(600 + pay, price - restaurant)
     return restaurant, courier, price - restaurant - courier
 
 

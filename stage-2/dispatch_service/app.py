@@ -8,9 +8,9 @@ from starlette.applications import Starlette
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from . import importer, validation as v
+from . import console, engine, importer, reads, validation as v
 from .errors import ApiError, validation
-from .state import State, jd
+from .state import State, route_of
 from .store import Store
 
 STATUSES = ("placed", "dispatched", "picked_up", "delivered")
@@ -60,6 +60,16 @@ class Ctx:
         self.state.remember(self.caller, key, self.path, body, status, rec_response)
         return status, response
 
+    def as_of(self):
+        """The `as_of` query parameter: None if absent, else a time up to the latest `at`."""
+        vals = self.request.query_params.getlist("as_of")
+        if not vals:
+            return None
+        if len(vals) > 1 or not re.fullmatch(r"[0-9]{1,15}", vals[0]) \
+                or int(vals[0]) > self.state.max_at:
+            raise validation("as_of must be a time of the day, up to the latest accepted at")
+        return int(vals[0])
+
     def query_limit_after(self, known):
         q = self.request.query_params
         limit = 50
@@ -85,20 +95,25 @@ def post_order(c):
     if hit:
         return hit
     c.check_time(at)
-    order = st.try_place(c.ident, rid, drop, price, at)
+    order = engine.try_place(st, c.ident, rid, drop, price, at)
     if order is None:
         status, resp = err(409, "no_capacity", "order cannot be delivered")
         return c.finish(key, body, status, resp)
     st.raise_time(at)
-    dispatches = st.dispatch_pass(at)
-    return c.finish(key, body, 201, {"order": dict(order), "dispatches": dispatches})
+    dispatches, touched = engine.dispatch_pass(st, at)
+    routes = engine.finish_response(st, at, touched)
+    return c.finish(key, body, 201, {"order": reads.public_order(order),
+                                     "dispatches": dispatches, "routes": routes})
 
 
 def get_order(c):
     o = c.state.orders.get(c.params["order_id"])
     if o is None or (c.kind == "customer" and o["customer_id"] != c.ident):
         raise ApiError(404, "not_found", "no such order")
-    return 200, o
+    as_of = c.as_of()
+    if as_of is not None and o["placed_at"] > as_of:
+        raise ApiError(404, "not_found", "no such order")
+    return 200, reads.public_order(o, as_of)
 
 
 def list_orders(c):
@@ -108,7 +123,7 @@ def list_orders(c):
     if "status" in q and status not in STATUSES:
         raise validation("unknown status")
     limit, after = c.query_limit_after(st.orders)
-    orders, more = st.list_orders(status, limit, after)
+    orders, more = reads.list_orders(st, status, limit, after)
     return 200, {"orders": orders, "has_more": more}
 
 
@@ -119,15 +134,21 @@ def get_courier(c):
         raise ApiError(403, "forbidden", "not your record")
     if cid not in st.couriers:
         raise ApiError(404, "not_found", "no such courier")
-    return 200, st.public_courier(st.couriers[cid])
+    return 200, reads.public_courier(st.couriers[cid])
+
+
+def get_couriers(c):
+    st = c.state
+    return 200, {"couriers": [reads.public_courier(st.couriers[i]) for i in st.courier_ids]}
 
 
 def check_report(st, courier, event, order_id, at):
-    if courier["order_id"] != order_id:
-        raise ApiError(409, "wrong_order", "not this courier's current order")
-    needed = "to_pickup" if event == "picked_up" else "to_dropoff"
-    if courier["status"] != needed:
-        raise ApiError(409, "wrong_state", "courier is not in the state this event needs")
+    if order_id not in courier["held"]:
+        raise ApiError(409, "wrong_order", "the courier does not hold this order")
+    route = route_of(courier)
+    action = "pickup" if event == "picked_up" else "dropoff"
+    if route[0] != [order_id, action]:
+        raise ApiError(409, "wrong_state", "that is not the first stop of the route")
     if event == "picked_up" and at < st.orders[order_id]["ready_at"]:
         raise ApiError(409, "not_ready", "order is not ready yet")
 
@@ -150,11 +171,12 @@ def post_report(c):
     except ApiError as e:
         status, resp = err(e.status, e.code, e.message)
         return c.finish(key, body, status, resp)
-    st.apply_report(courier, event, order_id, at)
+    engine.apply_report(st, courier, event, order_id, at)
     st.raise_time(at)
-    dispatches = st.dispatch_pass(at)
-    return c.finish(key, body, 200, {"courier": st.public_courier(courier),
-                                     "dispatches": dispatches})
+    dispatches, touched = engine.dispatch_pass(st, at)
+    routes = engine.finish_response(st, at, touched | {cid})
+    return c.finish(key, body, 200, {"courier": reads.public_courier(courier),
+                                     "dispatches": dispatches, "routes": routes})
 
 
 def post_tick(c):
@@ -167,17 +189,19 @@ def post_tick(c):
         return hit
     c.check_time(at)
     st.raise_time(at)
-    return c.finish(key, body, 200, {"dispatches": st.dispatch_pass(at)})
+    dispatches, touched = engine.dispatch_pass(st, at)
+    routes = engine.finish_response(st, at, touched)
+    return c.finish(key, body, 200, {"dispatches": dispatches, "routes": routes})
 
 
 def get_ledger(c):
-    limit, after = c.query_limit_after(c.state.ledger_pos)
-    entries, more = c.state.list_ledger(limit, after)
+    limit, after = c.query_limit_after(c.state.ledger.pos)
+    entries, more = c.state.ledger.page(limit, after)
     return 200, {"entries": entries, "has_more": more}
 
 
 def get_summary(c):
-    return 200, c.state.summary()
+    return 200, reads.summary(c.state, c.as_of())
 
 
 # ---- plumbing ---------------------------------------------------------------
@@ -272,12 +296,14 @@ def build_app(db_path):
         Route("/orders", api(("customer",), post_order), methods=["POST"]),
         Route("/orders", api(("ops",), list_orders), methods=["GET"]),
         Route("/orders/{order_id}", api(("customer", "ops"), get_order), methods=["GET"]),
+        Route("/couriers", api(("ops",), get_couriers), methods=["GET"]),
         Route("/couriers/{courier_id}", api(("courier", "ops"), get_courier), methods=["GET"]),
         Route("/couriers/{courier_id}/reports", api(("courier",), post_report),
               methods=["POST"]),
         Route("/ticks", api(("ops",), post_tick), methods=["POST"]),
         Route("/ledger", api(("ops",), get_ledger), methods=["GET"]),
         Route("/summary", api(("ops",), get_summary), methods=["GET"]),
+        Route("/console", console.page, methods=["GET"]),
         Route("/{rest:path}", not_found),
     ]
     return Starlette(routes=routes, on_startup=[startup])

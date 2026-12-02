@@ -6,10 +6,11 @@ def is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
 
 
-def require_object(body, fields):
+def require_object(body, fields, optional=()):
     if not isinstance(body, dict):
         raise validation("body must be an object")
-    if set(body) != set(fields):
+    keys = set(body)
+    if not set(fields) <= keys or not keys <= set(fields) | set(optional):
         raise validation("fields must be exactly: " + ", ".join(sorted(fields)))
     return body
 
@@ -81,13 +82,14 @@ def reset_body(body):
         restaurants[rid] = {"restaurant_id": rid, "location": list(location(r["location"])),
                             "prep_seconds": int_in(r["prep_seconds"], 0, None, "prep_seconds")}
     for c in body["couriers"]:
-        require_object(c, ("courier_id", "location", "token"))
+        require_object(c, ("courier_id", "location", "token"), optional=("capacity",))
         cid = non_empty_str(c["courier_id"], "courier_id")
         if cid in couriers:
             raise validation("duplicate courier_id")
         unique_token(c["token"])
         couriers[cid] = {"courier_id": cid, "location": list(location(c["location"])),
-                         "token": c["token"]}
+                         "token": c["token"],
+                         "capacity": int_in(c.get("capacity", 1), 1, 4, "capacity")}
     for u in body["customers"]:
         require_object(u, ("customer_id", "token"))
         uid = non_empty_str(u["customer_id"], "customer_id")
