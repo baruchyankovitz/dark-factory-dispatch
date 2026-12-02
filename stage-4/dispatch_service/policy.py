@@ -214,7 +214,7 @@ def _search(plans, variants, dropoff, traffic):
     return best
 
 
-RETRY_PLANS = 30      # plans searched for an order that went back to placed (a count)
+RETRY_PLANS = 12      # plans searched for an order that went back to placed (a count)
 
 
 def place(plans, order_stops, traffic, retry=False):
