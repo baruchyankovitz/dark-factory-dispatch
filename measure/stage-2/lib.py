@@ -93,7 +93,11 @@ def run_day(stage_dir, py, cls, seed):
         res = world.play()
         W.audit(world)
         out.update(value=res.value, refused=res.refused, accepted=len(res.orders),
-                   delivered=len(res.delivered))
+                   delivered=len(res.delivered),
+                   accepted_price=sum(o["price"] for o in res.orders.values()),
+                   ontime_price=sum(o["price"] for o in res.orders.values()
+                                    if o["delivered_at"] is not None and o["delivered_at"] <= o["promised_by"]),
+                   undelivered=len(res.orders) - len(res.delivered))
     except BaseException as e:  # a broken day is worth nothing
         out.update(broken=True, reason=f"{type(e).__name__}: {str(e)[:300]}")
     finally:

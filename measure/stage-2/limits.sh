@@ -11,6 +11,6 @@ docker rm -f "$NAME" >/dev/null 2>&1
 docker run -d --name "$NAME" --cpus 2 --memory 3g -p $PORT:$PORT -e PORT=$PORT "$TAG" >/dev/null
 for i in $(seq 1 600); do curl -sf localhost:$PORT/health >/dev/null && break; sleep 0.1; done
 echo "healthy after ~$((i/10)) s"
-$PY "$(dirname "$0")/load.py" --url http://127.0.0.1:$PORT --out "$OUT" --container "$NAME" --phases day,burst
+$PY "$(dirname "$0")/load.py" --url http://127.0.0.1:$PORT --out "$OUT" --container "$NAME" --phases day,dense,burst
 docker stats --no-stream --format 'mem={{.MemUsage}} cpu={{.CPUPerc}}' "$NAME"
 docker rm -f "$NAME" >/dev/null; rm -rf "$D"

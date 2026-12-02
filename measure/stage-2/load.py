@@ -42,7 +42,7 @@ class Rec:
 
 
 def call(client, rec, op, method, path, token, body=None, key=None, params=None, expect=(200, 201)):
-    h = {"Authorization": f"Bearer {token}"}
+    h = {"Authorization": f"Bearer {token}"} if token else {}
     if key:
         h["Idempotency-Key"] = key
     t = time.monotonic()
