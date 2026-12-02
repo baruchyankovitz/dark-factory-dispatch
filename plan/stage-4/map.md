@@ -4,7 +4,7 @@
 ## Cancellations
 - S4.1 C `POST /orders/{id}/cancel` customer, body {"at": int}; needs Idempotency-Key and follows §10 (replay same response; same key different body => per §10). Another customer's order => 404 not_found.
 - S4.2 C Order `placed` => becomes `cancelled`, cancelled_at = at; 200 {"order","dispatches","routes"} (dispatches made as for any response).
-- S4.3 C Any other status (dispatched, picked_up, delivered, refused, cancelled) => 409 too_late, nothing changes. (An order with one of two pickups reported counts as picked up => too_late.)
+- S4.3 C Any other status (dispatched, picked_up, delivered, cancelled) => 409 too_late, nothing changes. (An order with one of two pickups reported counts as picked up => too_late.)
 - S4.4 C `cancelled` fifth status; order gains `cancelled_at` (null unless cancelled; in as_of reads also null when cancelled after as_of — and then the order shows as it stood: placed).
 - S4.5 C A cancelled order is never dispatched; value 0 even if already counted lost; does not count for invariant 4.
 - S4.6 C GET /orders status=cancelled filter works; GET /summary gains `cancelled` (count); `accepted` still counts them; as_of: cancelled counts orders cancelled by then; a later-cancelled order is valued as it stood then.
@@ -67,4 +67,5 @@ Everything else stays by reference; every S2/S3 limit (<1 s, concurrency, SIGKIL
 - R9 (two-restaurant, `dispatched` status) order stays `dispatched` after the first pickup; picked_up_at is set on first pickup report, `picked_up` status only when both done; eta stays non-null while dispatched/picked_up; delivered requires both pickups reported (else 409 wrong_state per S2 delivered-before-pickup refusal).
 - R10 (two-restaurant scheduled) second_ready_at = scheduled_for; ready = max = scheduled_for; promised_by uses the two legs at ready.
 - R11 (offline response routes) courier keeps route with only kept stops, reordered as policy wishes; response `dispatches` may reassign the freed orders to others.
-- R12 (offline/undo and idempotency) report endpoints retain stage-2 handling (no Idempotency-Key); cancel requires one and replays per §10.
+- R12 (REVISED after MAP-REVIEW) §10 applies to POST /couriers/{id}/reports, so offline and undo (and second_picked_up) carry an Idempotency-Key like every report (missing/invalid => 422, replay per §10), as stage 3 already does; cancel requires one and replays per §10.
+- R13 (MAP-REVIEW) a refused order is never created (§6), so cancel of its id is 404 not_found; `too_late` covers dispatched, picked_up, delivered, cancelled.
