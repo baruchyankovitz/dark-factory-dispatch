@@ -1,0 +1,124 @@
+"""Strict validation of an exported state document (spec section 11)."""
+from .errors import validation
+from .validation import is_int
+
+ORDER_KEYS = {"order_id", "customer_id", "restaurant_id", "dropoff", "price", "status",
+              "placed_at", "ready_at", "promised_by", "courier_id", "dispatched_at",
+              "picked_up_at", "delivered_at"}
+COURIER_KEYS = {"courier_id", "status", "location", "order_id", "delivered_count", "queue"}
+LEDGER_KEYS = {"order_id", "courier_id", "restaurant_id", "price", "restaurant", "courier",
+               "platform"}
+IDEM_KEYS = {"caller", "key", "path", "body", "status", "response"}
+TOP_KEYS = {"format", "version", "config", "max_at", "next_order", "couriers", "orders",
+            "ledger", "idempotency"}
+
+
+def _need(cond):
+    if not cond:
+        raise validation("not a document this service exported")
+
+
+def _keys(d, keys):
+    _need(isinstance(d, dict) and set(d) == keys)
+
+
+def _str(v):
+    _need(isinstance(v, str) and v != "")
+
+
+def _int(v, lo=0):
+    _need(is_int(v) and v >= lo)
+
+
+def _opt_int(v):
+    _need(v is None or (is_int(v) and v >= 0))
+
+
+def _loc_list(v):
+    _need(isinstance(v, list) and len(v) == 2 and all(is_int(n) and 0 <= n <= 399 for n in v))
+
+
+def _loc_dict(v):
+    _keys(v, {"x", "y"})
+    _need(all(is_int(v[k]) and 0 <= v[k] <= 399 for k in "xy"))
+
+
+def _config(cfg):
+    _keys(cfg, {"restaurants", "couriers", "customers", "ops_token"})
+    _str(cfg["ops_token"])
+    tokens = {cfg["ops_token"]}
+    for rid, r in cfg["restaurants"].items():
+        _keys(r, {"restaurant_id", "location", "prep_seconds"})
+        _need(r["restaurant_id"] == rid)
+        _loc_list(r["location"])
+        _int(r["prep_seconds"])
+    for cid, c in cfg["couriers"].items():
+        _keys(c, {"courier_id", "location", "token"})
+        _need(c["courier_id"] == cid)
+        _loc_list(c["location"])
+        _str(c["token"])
+        tokens.add(c["token"])
+    for uid, u in cfg["customers"].items():
+        _keys(u, {"customer_id", "token"})
+        _need(u["customer_id"] == uid)
+        _str(u["token"])
+        tokens.add(u["token"])
+    _need(len(tokens) == 2 + len(cfg["couriers"]) + len(cfg["customers"]) - 1)
+
+
+def validate(doc):
+    try:
+        _keys(doc, TOP_KEYS)
+        _need(doc["format"] == "dispatch-state" and doc["version"] == 1)
+        cfg = doc["config"]
+        _config(cfg)
+        _int(doc["max_at"])
+        _int(doc["next_order"], 1)
+        _need(all(isinstance(doc[k], list) for k in ("couriers", "orders", "ledger",
+                                                     "idempotency")))
+        order_ids = set()
+        for o in doc["orders"]:
+            _keys(o, ORDER_KEYS)
+            _str(o["order_id"])
+            _need(o["order_id"] not in order_ids)
+            order_ids.add(o["order_id"])
+            _need(o["restaurant_id"] in cfg["restaurants"])
+            _need(o["customer_id"] in cfg["customers"])
+            _loc_dict(o["dropoff"])
+            _need(o["status"] in ("placed", "dispatched", "picked_up", "delivered"))
+            _need(o["courier_id"] is None or o["courier_id"] in cfg["couriers"])
+            for k in ("price", "placed_at", "ready_at", "promised_by"):
+                _int(o[k])
+            for k in ("dispatched_at", "picked_up_at", "delivered_at"):
+                _opt_int(o[k])
+        seen = set()
+        for c in doc["couriers"]:
+            _keys(c, COURIER_KEYS)
+            _need(c["courier_id"] in cfg["couriers"] and c["courier_id"] not in seen)
+            seen.add(c["courier_id"])
+            _need(c["status"] in ("idle", "to_pickup", "to_dropoff"))
+            _loc_dict(c["location"])
+            _need(c["order_id"] is None or c["order_id"] in order_ids)
+            _int(c["delivered_count"])
+            _need(isinstance(c["queue"], list) and all(q in order_ids for q in c["queue"]))
+        _need(seen == set(cfg["couriers"]))
+        ledger_ids = set()
+        for e in doc["ledger"]:
+            _keys(e, LEDGER_KEYS)
+            _need(e["order_id"] in order_ids and e["order_id"] not in ledger_ids)
+            ledger_ids.add(e["order_id"])
+            _need(e["courier_id"] in cfg["couriers"] and e["restaurant_id"] in cfg["restaurants"])
+            for k in ("price", "restaurant", "courier", "platform"):
+                _int(e[k])
+            _need(e["restaurant"] + e["courier"] + e["platform"] == e["price"])
+        pairs = set()
+        for r in doc["idempotency"]:
+            _keys(r, IDEM_KEYS)
+            _need(isinstance(r["caller"], str) and isinstance(r["key"], str))
+            _need(isinstance(r["path"], str) and is_int(r["status"]))
+            _need(isinstance(r["response"], dict))
+            _need((r["caller"], r["key"]) not in pairs)
+            pairs.add((r["caller"], r["key"]))
+    except (KeyError, TypeError, AttributeError):
+        raise validation("not a document this service exported")
+    return doc
