@@ -119,12 +119,25 @@ def place(plans, order_stops):
     return best[1], best[2], best[3]
 
 
-def select_dispatches(plans):
-    out = []
-    for plan in sorted(plans, key=lambda c: c.courier_id):
+def select_dispatches(plans, now):
+    """Each courier with room gets the planned orders whose pickups come first in its plan.
+    Then no courier may stay idle (hold nothing) while an accepted order is undispatched past
+    its `promised_by` (invariant 4): such an order planned for a courier that is busy goes to
+    an idle courier instead, the oldest promise first, the lowest courier_id first. The pair
+    (courier_id, order_id) of an order moved this way names a courier other than its planner."""
+    plans = sorted(plans, key=lambda c: c.courier_id)
+    out, given = [], set()
+    for plan in plans:
         room = plan.capacity - len(plan.held)
         held = set(plan.held)
         planned = [s.order_id for s in plan.stops
                    if s.action == "pickup" and s.order_id not in held]
         out.extend((plan.courier_id, oid) for oid in planned[:room])
+        given.update(planned[:room])
+    idle = [p.courier_id for p in plans
+            if not p.held and not any(c == p.courier_id for c, _ in out)]
+    overdue = sorted((s.promised_by, s.order_id) for plan in plans for s in plan.stops
+                     if s.action == "pickup" and s.order_id not in plan.held
+                     and s.order_id not in given and s.promised_by < now)
+    out.extend((cid, oid) for cid, (_, oid) in zip(idle, overdue))
     return out

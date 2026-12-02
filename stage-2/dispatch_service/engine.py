@@ -71,18 +71,30 @@ def try_place(st, customer_id, rid, drop, price, at):
     return order
 
 
+def _move_order(st, oid, to):
+    """Take a planned order out of the plan that holds it and plan it for courier `to`."""
+    for c in st.couriers.values():
+        if [oid, PICKUP] in c["plan"] and oid not in c["held"]:
+            c["plan"].remove([oid, PICKUP])
+            c["plan"].remove([oid, DROPOFF])
+            st.put_courier(c)
+            break
+    st.couriers[to]["plan"] += [[oid, PICKUP], [oid, DROPOFF]]
+
+
 def dispatch_pass(st, at):
-    """Dispatch what the policy says, send idle couriers on their way. Returns
-    (dispatches, routes) for the response."""
-    plans = []
+    """Dispatch what the policy says. Returns (dispatches, touched couriers)."""
+    plans = []      # only couriers that are idle or have planned orders can matter here
     for cid in st.courier_ids:
         c = st.couriers[cid]
-        if len(c["held"]) < c["capacity"] and len(c["plan"]) > len(route_of(c)):
+        if not c["held"] or len(c["plan"]) > len(route_of(c)):
             plans.append(courier_plan(st, c, at))
     touched = set()
     out = []
-    for cid, oid in policy.select_dispatches(plans):
+    for cid, oid in policy.select_dispatches(plans, at):
         c, o = st.couriers[cid], st.orders[oid]
+        if [oid, PICKUP] not in c["plan"]:
+            _move_order(st, oid, cid)
         c["held"].append(oid)
         o["status"], o["courier_id"], o["dispatched_at"] = "dispatched", cid, at
         st.put_order(o)
