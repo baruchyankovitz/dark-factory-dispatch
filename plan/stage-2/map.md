@@ -68,3 +68,4 @@ Everything else in S1.* stays by reference (S1.1, 1.5, 1.6, 1.8-1.34, 1.47-1.48,
 - R19 (S2.25) Console: CSR is fine. Wrong token must not retain old data. The `courier-{id}-load` shows held/capacity, e.g. "0/1".
 - R20 (S2.1) `capacity` outside 1..4, or non-int (incl. bool/float) => 422 on reset.
 - R21 Measured: the spec's stage-2 policy text is the zero mark. Idle-courier definition for the policy's "each courier with room" = holds < capacity.
+- R14b (S2.7, MAP-REVIEW) Clarifies R14: a courier whose route changed in this response MUST appear in `routes`, including one that has just become idle (route non-empty -> empty): listed with empty `stops`. "Omitted" is allowed only for couriers whose route is unchanged by this response.
