@@ -69,6 +69,8 @@ class State:
         self.next_order = 1
         self.stop_cache = {}
         self.unplanned = set()      # placed orders that are in no courier's plan
+        self.cver = {}              # courier_id -> number of writes of its record
+        self.plan_cache = {}        # courier_id -> (version, time key, CourierPlan)
 
     def reset(self, cfg):
         self._empty(cfg)
@@ -139,6 +141,7 @@ class State:
         self.ops.append(("order:" + o["order_id"], jd(o)))
 
     def put_courier(self, c):
+        self.cver[c["courier_id"]] = self.cver.get(c["courier_id"], 0) + 1
         self.ops.append(("courier:" + c["courier_id"], jd(c)))
 
     def put_ledger(self, entry, order):

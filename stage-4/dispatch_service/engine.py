@@ -39,6 +39,20 @@ def stop_of(st, oid, action):
 
 
 def courier_plan(st, c, now):
+    """The policy's view of courier `c` at `now`. It is kept until the courier's record is
+    next written: every change of a courier is followed by `put_courier` before the next
+    plan is read. A courier on its way does not depend on `now`."""
+    cid = c["courier_id"]
+    ver, key = st.cver.get(cid, 0), None if c["moving"] else now
+    hit = st.plan_cache.get(cid)
+    if hit is not None and hit[0] == ver and hit[1] == key:
+        return hit[2]
+    plan = _courier_plan(st, c, now)
+    st.plan_cache[cid] = (ver, key, plan)
+    return plan
+
+
+def _courier_plan(st, c, now):
     moving = c["moving"]
     shift = c["shift"]
     lock = 0
