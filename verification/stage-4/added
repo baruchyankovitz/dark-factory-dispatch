@@ -1,0 +1,25 @@
+# Stage 4 — added checks and withdrawn sealed checks
+
+Withdrawn sealed checks (each is a verifier test defect, not a candidate defect; the
+candidate's behaviour was reproduced and confirmed correct against the spec):
+
+- S4.1 `s4_01_cancel_endpoint_basics` — its stale_time sub-check placed an order at at=0 and
+  then cancelled at at=50 (>= the highest accepted at 0), which is not stale. A correct
+  stale_time check (advance the day, then cancel below it) is in suite/added/corrections.py.
+- S4.6 `s4_06_filter_summary` — a single off-shift courier backtracks to r1, so the second
+  order is correctly refused (409 no_capacity). Corrected with two couriers in
+  suite/added/corrections.py.
+- S4.16 `s4_16_undo_frees_later_dispatches` — the starting policy re-tries displaced orders,
+  so o2 is released then re-dispatched at the undo's at (dispatched_at 0 -> 100). Corrected
+  in suite/added/corrections.py.
+- S4.29 `s4_29_console` — the console renders `summary-cancelled` and the route's
+  `second_pickup` dynamically, so the source-string check was wrong. Corrected by a browser
+  check (suite/added/console_browser.py); verified in a real browser: summary-cancelled
+  present, orders-status has a sixth `cancelled` option, and a two-restaurant courier route
+  renders `second_pickup o1`.
+- S4.30 `s4_30_offline_plan_takes_no_new_order` — c2 is capacity 1, so only the first order
+  dispatches to it; the offline c1 correctly takes no order. Corrected in
+  suite/added/corrections.py.
+
+Added checks: suite/added/corrections.py (S4.1, S4.6, S4.16, S4.30),
+suite/added/console_browser.py (S4.29).
