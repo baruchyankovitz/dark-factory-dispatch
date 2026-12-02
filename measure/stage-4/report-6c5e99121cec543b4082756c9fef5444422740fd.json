@@ -1,0 +1,41 @@
+{
+ "revision": "6c5e99121cec543b4082756c9fef5444422740fd",
+ "reference": "c257e467b8ed7d82fdb6593095e9dd9953504fb2",
+ "measured": true,
+ "seeds": "holdout",
+ "classes": [
+  {
+   "name": "small",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 12.577,
+   "gain_min": 1.765,
+   "gain_se": 1.5,
+   "score_mean": 12.577
+  },
+  {
+   "name": "typical",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 14.093,
+   "gain_min": 11.442,
+   "gain_se": 0.511,
+   "score_mean": 14.093
+  },
+  {
+   "name": "largest",
+   "scenarios": 12,
+   "broken": 0,
+   "gain_mean": 13.446,
+   "gain_min": 10.718,
+   "gain_se": 0.504,
+   "score_mean": 13.446
+  }
+ ],
+ "broken": 0,
+ "gain_mean": 13.372,
+ "score_mean": 13.372,
+ "p99_ms": 600.7,
+ "limit_ms": 1000,
+ "notes": "holdout days played on this exact revision (git archive 6c5e991); values identical to 1b3362f on all 36 days. p99_ms is the worst of every line in limits-<rev>.json, the 50-in-flight offline line (couriers holding unpicked orders, dense largest day, 2 vCPU/3 GiB): 601 ms (1b3362f: 728 ms, 0b6b1b8: 1009 ms); every other line <= 176 ms."
+}
