@@ -118,6 +118,11 @@ def finish_response(st, at, touched):
         route = route_of(c)
         if route and not c["moving"]:
             c["moving"], c["left_at"] = True, at
+        if route and c["plan"][0] != route[0]:
+            # planned stops ahead of the stop the courier is on its way to would take its
+            # place in the route when those orders are dispatched; the stop in progress leads
+            c["plan"].remove(route[0])
+            c["plan"].insert(0, route[0])
         st.put_courier(c)
         routes.append({"courier_id": cid,
                        "stops": [{"order_id": s[0], "action": s[1]} for s in route]})
