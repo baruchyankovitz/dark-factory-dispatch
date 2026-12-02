@@ -57,6 +57,7 @@
           <option value="dispatched">dispatched</option>
           <option value="picked_up">picked_up</option>
           <option value="delivered">delivered</option>
+          <option value="cancelled">cancelled</option>
         </select>
       </label>
     </div>
@@ -114,7 +115,7 @@
   }
   function renderSummary(s) {
     summaryBox.replaceChildren();
-    [["at", "Time of day (s)"], ["accepted", "Accepted"], ["delivered", "Delivered"], ["value", "Value"]]
+    [["at", "Time of day (s)"], ["accepted", "Accepted"], ["delivered", "Delivered"], ["cancelled", "Cancelled"], ["value", "Value"]]
       .forEach(function (f) {
         var box = el("div", "stat");
         box.appendChild(el("span", "k", f[1]));

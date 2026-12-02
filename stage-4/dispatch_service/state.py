@@ -9,7 +9,12 @@ A courier is a dict: courier_id, location, delivered_count, capacity,
   left_at - the `at` of the response that sent it on its way (it left from `location`, which
            only changes at a report),
   shift   - {"start", "end"} or None,
-  last_report_at - `at` of its last accepted report, None if it has made none.
+  last_report_at - `at` of its last accepted report, None if it has made none,
+  offline - True once it has reported that it stopped taking work,
+  last   - what its last accepted report changed, enough to undo it: {"event"} for an
+           offline or undo report, else {"event", "order_id", "location", "plan_index",
+           "held_index", "pay" ({order_id: amount added}), "since" (orders dispatched to the
+           courier after it)}; None if there is none (or it was made before an import).
 Its route is the plan restricted to the orders it holds (see `route_of`).
 """
 import json
@@ -53,7 +58,8 @@ class State:
             self.couriers[cid] = {"courier_id": cid, "location": loc_dict(c["location"]),
                                   "delivered_count": 0, "capacity": c.get("capacity", 1),
                                   "held": [], "plan": [], "moving": False, "left_at": 0,
-                                  "shift": c.get("shift"), "last_report_at": None}
+                                  "shift": c.get("shift"), "last_report_at": None,
+                                  "offline": False, "last": None}
         self.courier_ids = sorted(self.couriers)
         self.orders = {}
         self.order_index = []
@@ -62,6 +68,7 @@ class State:
         self.max_at = 0
         self.next_order = 1
         self.stop_cache = {}
+        self.unplanned = set()      # placed orders that are in no courier's plan
 
     def reset(self, cfg):
         self._empty(cfg)
@@ -87,10 +94,13 @@ class State:
         for o in orders:
             self.orders[o["order_id"]] = o
         self.order_index = sorted((o["placed_at"], i) for i, o in self.orders.items())
-        for e in ledger:
-            self.ledger.append(e, self.orders[e["order_id"]])
+        for key, e in ledger:
+            self.ledger.append(e, self.orders[e["order_id"]], key)
         for rec in idem:
             self.idem[(rec["caller"], rec["key"])] = rec
+        planned = {s[0] for c in self.couriers.values() for s in c["plan"]}
+        self.unplanned = {i for i, o in self.orders.items()
+                          if o["status"] == "placed" and i not in planned}
 
     def load(self, rows):
         kv = dict(rows)
@@ -99,13 +109,14 @@ class State:
         st = json.loads(kv["state"])
         couriers = [json.loads(v) for k, v in kv.items() if k.startswith("courier:")]
         orders = [json.loads(v) for k, v in kv.items() if k.startswith("order:")]
-        ledger = [json.loads(v) for k, v in sorted(kv.items()) if k.startswith("ledger:")]
+        ledger = [(int(k[7:]), json.loads(v)) for k, v in sorted(kv.items())
+                  if k.startswith("ledger:")]
         idem = [json.loads(v) for k, v in kv.items() if k.startswith("idem:")]
         self._adopt(json.loads(kv["config"]), st["max_at"], st["next_order"],
                     couriers, orders, ledger, idem)
 
     def export(self):
-        return {"format": "dispatch-state", "version": 3, "config": self.cfg,
+        return {"format": "dispatch-state", "version": 4, "config": self.cfg,
                 "max_at": self.max_at, "next_order": self.next_order,
                 "couriers": list(self.couriers.values()),
                 "orders": [self.orders[i] for _, i in self.order_index],
@@ -118,7 +129,8 @@ class State:
         self.ops = [("config", jd(self.cfg)), self._state_op()]
         self.ops += [("courier:" + c, jd(v)) for c, v in self.couriers.items()]
         self.ops += [("order:" + i, jd(o)) for i, o in self.orders.items()]
-        self.ops += [("ledger:%08d" % n, jd(e)) for n, e in enumerate(self.ledger.entries)]
+        self.ops += [("ledger:%08d" % k, jd(e))
+                     for k, e in zip(self.ledger.keys, self.ledger.entries)]
         self.ops += [(self._idem_key(r["caller"], r["key"]), jd(r)) for r in self.idem.values()]
         self.clear = True
 
@@ -130,8 +142,11 @@ class State:
         self.ops.append(("courier:" + c["courier_id"], jd(c)))
 
     def put_ledger(self, entry, order):
-        self.ops.append(("ledger:%08d" % len(self.ledger.entries), jd(entry)))
+        self.ops.append(("ledger:%08d" % self.ledger.next_key, jd(entry)))
         self.ledger.append(entry, order)
+
+    def drop_ledger(self, order_id):
+        self.ops.append(("ledger:%08d" % self.ledger.remove(order_id, self.orders), None))
 
     @staticmethod
     def _idem_key(caller, key):

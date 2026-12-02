@@ -59,7 +59,8 @@ def traffic_table(v):
 
 
 def order_body(body, restaurants):
-    require_object(body, ("restaurant_id", "dropoff", "price", "at"), optional=("scheduled_for",))
+    require_object(body, ("restaurant_id", "dropoff", "price", "at"),
+                   optional=("scheduled_for", "second_restaurant_id"))
     rid = non_empty_str(body["restaurant_id"], "restaurant_id")
     drop = location(body["dropoff"], "dropoff")
     price = int_in(body["price"], 1000, 100000, "price")
@@ -71,12 +72,29 @@ def order_body(body, restaurants):
         scheduled = int_in(body["scheduled_for"], 0, None, "scheduled_for")
         if scheduled < at + restaurants[rid]["prep_seconds"]:
             raise validation("scheduled_for is earlier than at plus preparation time")
-    return rid, drop, price, at, scheduled
+    second = None
+    if "second_restaurant_id" in body:
+        second = body["second_restaurant_id"]
+        if not isinstance(second, str) or second not in restaurants or second == rid:
+            raise validation("second_restaurant_id must name another known restaurant")
+    return rid, drop, price, at, scheduled, second
+
+
+def cancel_body(body):
+    require_object(body, ("at",))
+    return at_value(body["at"])
+
+
+EVENTS = ("picked_up", "second_picked_up", "delivered", "offline", "undo")
 
 
 def report_body(body):
+    """(event, order_id, at); order_id is None for `offline`, which takes none."""
+    if isinstance(body, dict) and body.get("event") == "offline":
+        require_object(body, ("event", "at"))
+        return "offline", None, at_value(body["at"])
     require_object(body, ("event", "order_id", "at"))
-    if body["event"] not in ("picked_up", "delivered"):
+    if body["event"] not in EVENTS or body["event"] == "offline":
         raise validation("unknown event")
     return body["event"], non_empty_str(body["order_id"], "order_id"), at_value(body["at"])
 

@@ -70,6 +70,10 @@ class Store:
             for _, ops, clear in batch:
                 if clear:
                     db.execute("DELETE FROM kv")
-                db.executemany("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", ops)
+                for k, v in ops:
+                    if v is None:
+                        db.execute("DELETE FROM kv WHERE k = ?", (k,))
+                    else:
+                        db.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", (k, v))
             db.execute("COMMIT")
             self._loop.call_soon_threadsafe(self._advance, batch[-1][0])

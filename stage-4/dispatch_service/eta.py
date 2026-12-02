@@ -18,14 +18,15 @@ class Etas:
         here = (here["x"], here["y"])
         for oid, action in route_of(c):
             o = st.orders[oid]
-            if action == "pickup":
-                r = st.cfg["restaurants"][o["restaurant_id"]]["location"]
+            if action != "dropoff":
+                r = st.cfg["restaurants"][o["restaurant_id"] if action == "pickup"
+                                          else o["second_restaurant_id"]]["location"]
                 there = (r[0], r[1])
             else:
                 there = (o["dropoff"]["x"], o["dropoff"]["y"])
             t = max(t + travel_seconds(here, there, t, st.traffic), h)
-            if action == "pickup":
-                t = max(t, o["ready_at"])
+            if action != "dropoff":
+                t = max(t, o["ready_at"] if action == "pickup" else o["second_ready_at"])
             else:
                 etas[oid] = t
             here = there

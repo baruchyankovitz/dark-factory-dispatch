@@ -14,7 +14,7 @@ from .errors import ApiError, validation
 from .state import State, route_of
 from .store import Store
 
-STATUSES = ("placed", "dispatched", "picked_up", "delivered")
+STATUSES = ("placed", "dispatched", "picked_up", "delivered", "cancelled")
 
 
 def err(status, code, message=""):
@@ -90,13 +90,13 @@ class Ctx:
 def post_order(c):
     st = c.state
     body = c.json()
-    rid, drop, price, at, scheduled = v.order_body(body, st.cfg["restaurants"])
+    rid, drop, price, at, scheduled, second = v.order_body(body, st.cfg["restaurants"])
     key = c.idem_key()
     hit = c.replay(key, body)
     if hit:
         return hit
     c.check_time(at)
-    order = engine.try_place(st, c.ident, rid, drop, price, at, scheduled)
+    order = engine.try_place(st, c.ident, rid, drop, price, at, scheduled, second)
     if order is None:
         status, resp = err(409, "no_capacity", "order cannot be delivered")
         return c.finish(key, body, status, resp)
@@ -104,6 +104,29 @@ def post_order(c):
     dispatches, touched = engine.dispatch_pass(st, st.max_at)
     routes = engine.finish_response(st, st.max_at, touched)
     return c.finish(key, body, 201, {"order": reads.public_order(order, etas=Etas(st)),
+                                     "dispatches": dispatches, "routes": routes})
+
+
+def post_cancel(c):
+    st = c.state
+    o = st.orders.get(c.params["order_id"])
+    if o is None or o["customer_id"] != c.ident:
+        raise ApiError(404, "not_found", "no such order")
+    body = c.json()
+    at = v.cancel_body(body)
+    key = c.idem_key()
+    hit = c.replay(key, body)
+    if hit:
+        return hit
+    c.check_time(at)
+    if o["status"] != "placed":
+        status, resp = err(409, "too_late", "the order is no longer placed")
+        return c.finish(key, body, status, resp)
+    engine.cancel(st, o, at)
+    st.raise_time(at)
+    dispatches, touched = engine.dispatch_pass(st, st.max_at)
+    routes = engine.finish_response(st, st.max_at, touched)
+    return c.finish(key, body, 200, {"order": reads.public_order(o, etas=Etas(st)),
                                      "dispatches": dispatches, "routes": routes})
 
 
@@ -143,25 +166,44 @@ def get_couriers(c):
     return 200, {"couriers": [reads.public_courier(st.couriers[i]) for i in st.courier_ids]}
 
 
+ACTIONS = {"picked_up": "pickup", "second_picked_up": "second_pickup", "delivered": "dropoff"}
+
+
 def check_report(st, courier, event, order_id, at):
+    if event == "offline":
+        if courier["offline"]:
+            raise ApiError(409, "wrong_state", "the courier is already offline")
+        return
+    if event == "undo":
+        last = courier["last"]
+        if last is None or last["event"] not in ACTIONS:
+            raise ApiError(409, "wrong_state", "the last report cannot be taken back")
+        if last["order_id"] != order_id:
+            raise ApiError(409, "wrong_order", "that is not the order of the last report")
+        return
     if order_id not in courier["held"]:
         raise ApiError(409, "wrong_order", "the courier does not hold this order")
     route = route_of(courier)
-    action = "pickup" if event == "picked_up" else "dropoff"
-    if route[0] != [order_id, action]:
+    if route[0] != [order_id, ACTIONS[event]]:
         raise ApiError(409, "wrong_state", "that is not the first stop of the route")
-    if event == "picked_up" and at < st.orders[order_id]["ready_at"]:
+    o = st.orders[order_id]
+    if (event == "picked_up" and at < o["ready_at"]) or \
+            (event == "second_picked_up" and at < o["second_ready_at"]):
         raise ApiError(409, "not_ready", "order is not ready yet")
 
 
 def check_report_time(st, courier, event, order_id, at):
     """A report may be late (its at below the highest accepted at), but not behind the
     courier's previous accepted report or, for a pickup, the order's dispatch."""
+    if event in ("offline", "undo"):
+        if at < st.max_at:
+            raise ApiError(409, "stale_time", "at is behind the latest accepted time")
+        return
     last = courier["last_report_at"]
     o = st.orders.get(order_id)
     if (last is not None and at < last) or \
-            (event == "picked_up" and o is not None and o["dispatched_at"] is not None
-             and at < o["dispatched_at"]):
+            (event in ("picked_up", "second_picked_up") and o is not None
+             and o["dispatched_at"] is not None and at < o["dispatched_at"]):
         raise ApiError(409, "stale_time", "at is behind the courier's previous report")
 
 
@@ -183,7 +225,12 @@ def post_report(c):
     except ApiError as e:
         status, resp = err(e.status, e.code, e.message)
         return c.finish(key, body, status, resp)
-    engine.apply_report(st, courier, event, order_id, at)
+    if event == "offline":
+        engine.apply_offline(st, courier, at)
+    elif event == "undo":
+        engine.apply_undo(st, courier, at)
+    else:
+        engine.apply_report(st, courier, event, order_id, at)
     st.raise_time(at)
     dispatches, touched = engine.dispatch_pass(st, st.max_at)
     routes = engine.finish_response(st, st.max_at, touched | {cid})
@@ -307,6 +354,7 @@ def build_app(db_path):
         Route("/_test/import", test_endpoint(do_import), methods=["POST"]),
         Route("/orders", api(("customer",), post_order), methods=["POST"]),
         Route("/orders", api(("ops",), list_orders), methods=["GET"]),
+        Route("/orders/{order_id}/cancel", api(("customer",), post_cancel), methods=["POST"]),
         Route("/orders/{order_id}", api(("customer", "ops"), get_order), methods=["GET"]),
         Route("/couriers", api(("ops",), get_couriers), methods=["GET"]),
         Route("/couriers/{courier_id}", api(("courier", "ops"), get_courier), methods=["GET"]),
