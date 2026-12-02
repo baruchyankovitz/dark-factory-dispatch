@@ -1,0 +1,23 @@
+62c62
+< def plan_order(st, oid, now):
+---
+> def plan_order(st, oid, now, plans=None):
+64,65c64,66
+<     Returns whether it was planned; if not it is left unplanned."""
+<     choice = policy.place(_active_plans(st, now), tuple(stop_of(st, oid, a) for a in
+---
+>     Returns whether it was planned; if not it is left unplanned. `plans` are the active plans
+>     already built for `now`; the plan that takes the order is rebuilt in them."""
+>     choice = policy.place(plans if plans is not None else _active_plans(st, now), tuple(stop_of(st, oid, a) for a in
+76a78,82
+>     if plans is not None:
+>         for k, p in enumerate(plans):
+>             if p.courier_id == cid:
+>                 plans[k] = courier_plan(st, c, now)
+>                 break
+91a98
+>     plans = _active_plans(st, now)
+93c100
+<         plan_order(st, oid, now)
+---
+>         plan_order(st, oid, now, plans)

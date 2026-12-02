@@ -2,11 +2,6 @@
 orders, orders left unplanned and the idle-courier rule over unplanned orders).
 Offline couriers are never passed in: the caller leaves them out.
 
-Changes against the spec's starting policy (measured, see measure/stage-4/experiments.md): the order
-is accepted when its gain, less the courier time it uses while courier time is scarce (a share of the
-couriers have work), still reaches a share of its price (75% -> 50% as scarcity grows); planned orders
-are dispatched when their first pickup is within DISPATCH_WINDOW = 7200 s.
-
 Pure: no I/O, no clock, no randomness, no hidden state. The same input always
 gives the same decisions.
 
@@ -45,9 +40,15 @@ DISPATCH_WINDOW = 7200
 
 
 def _dist(traffic, t, a, b):
-    """travel_seconds: the rate in force at the moment of leaving, t."""
-    rate = traffic[max(bisect_right(traffic, (t, 1 << 60)) - 1, 0)][1]
+    """travel_seconds: the rate in force at the moment of leaving, t. `traffic` is
+    (starts, rates), see _fast_traffic."""
+    starts, rates = traffic
+    rate = rates[bisect_right(starts, t) - 1] if t >= starts[0] else rates[0]
     return rate * (abs(a[0] - b[0]) + abs(a[1] - b[1]))
+
+
+def _fast_traffic(traffic):
+    return tuple(r[0] for r in traffic), tuple(r[1] for r in traffic)
 
 
 def _on_shift(shift, at):
@@ -64,7 +65,10 @@ def _advance(state, stop, plan_held, capacity, ctx):
     planned order's pickup needs a free place. Orders on board are always among them, so
     this is the "more orders on board than its capacity" rule made exact."""
     t, p, holds, total, seen = state
-    traffic, shift_end = ctx
+    starts, rates, shift_end = ctx
+    i = bisect_right(starts, t) - 1
+    loc = stop.loc
+    leg = rates[i if i > 0 else 0] * (abs(p[0] - loc[0]) + abs(p[1] - loc[1]))
     if stop.action != "dropoff":
         if t > stop.promised_by:
             return None
@@ -79,36 +83,33 @@ def _advance(state, stop, plan_held, capacity, ctx):
                 holds += 1
                 if stop.two:
                     seen = seen | {stop.order_id}
-        return (max(t + _dist(traffic, t, p, stop.loc), stop.ready_at), stop.loc, holds, total,
-                seen)
-    arrive = t + _dist(traffic, t, p, stop.loc)
-    if arrive - stop.promised_by > LATE:
+        t += leg
+        return (stop.ready_at if stop.ready_at > t else t, loc, holds, total, seen)
+    arrive = t + leg
+    late = arrive - stop.promised_by
+    if late > LATE:
         return None
-    return arrive, stop.loc, holds - 1, total + delivered_value(stop.price, stop.promised_by,
-                                                                arrive), seen
+    return arrive, loc, holds - 1, total + (stop.price if late <= 0 else
+                                            stop.price * (LATE - late) // LATE), seen
 
 
-def _plain_end(plan, traffic):
-    t, p = plan.start_time, plan.start_loc
-    for s in plan.stops:
-        t += _dist(traffic, t, p, s.loc)
-        if s.action != "dropoff":
-            t = max(t, s.ready_at)
-        p = s.loc
-    return t
-
-
-def _plain_value(plan, traffic):
-    """Value of the plan as it stands, whether or not it is still possible."""
+def _plain(plan, traffic):
+    """(value, end time) of the plan as it stands, whether or not it is still possible."""
+    starts, rates = traffic
     t, p, total = plan.start_time, plan.start_loc, 0
     for s in plan.stops:
-        t += _dist(traffic, t, p, s.loc)
+        i = bisect_right(starts, t) - 1
+        loc = s.loc
+        t += rates[i if i > 0 else 0] * (abs(p[0] - loc[0]) + abs(p[1] - loc[1]))
         if s.action != "dropoff":
-            t = max(t, s.ready_at)
+            if s.ready_at > t:
+                t = s.ready_at
         else:
-            total += delivered_value(s.price, s.promised_by, t)
-        p = s.loc
-    return total
+            late = t - s.promised_by
+            total += s.price if late <= 0 else (s.price * (LATE - late) // LATE
+                                                if late <= LATE else -(s.price // 2))
+        p = loc
+    return total, t
 
 
 def _finish(state, stops, held, capacity, ctx):
@@ -119,18 +120,22 @@ def _finish(state, stops, held, capacity, ctx):
     return state
 
 
-def _best_in_plan(plan, pickups, dropoff, traffic):
+def _best_in_plan(plan, pickups, dropoff, traffic, floor=None, cid_wins=True, plain=None):
     """(gain, pickup_pos, dropoff_pos) of the best possible place, or None. `pickups` are the
     stops that go next to each other, in this order."""
     stops, cap, held = plan.stops, plan.capacity, frozenset(plan.held)
     n, k = len(stops), len(pickups)
-    base = _plain_value(plan, traffic)
-    base_end = _plain_end(plan, traffic)
-    ctx = (traffic, None if plan.shift is None else plan.shift[1])
+    base, base_end = plain if plain is not None else _plain(plan, traffic)
+    ctx = (traffic[0], traffic[1], None if plan.shift is None else plan.shift[1])
     state = (plan.start_time, plan.start_loc, len(held), 0, frozenset())
     for m in range(plan.lock):          # the stops that stay in front
         state = _advance(state, stops[m], held, cap, ctx) if state else None
     best = None
+    # candidates that cannot beat `floor` (the best gain of the plans searched before; they win a
+    # tie only if cid_wins) are skipped: price sums bound what the stops after the dropoff are worth
+    tail = [0] * (n + 1)
+    for m in range(n - 1, -1, -1):
+        tail[m] = tail[m + 1] + (stops[m].price if stops[m].action == "dropoff" else 0)
     for i in range(plan.lock, n + 1):
         if state is None:
             break
@@ -141,6 +146,11 @@ def _best_in_plan(plan, pickups, dropoff, traffic):
             if mid is None:
                 break
             end = _advance(mid, dropoff, held, cap, ctx)
+            if end is not None:
+                bound = end[3] + tail[j] - base
+                if (best is not None and bound <= best[0]) or (floor is not None and (
+                        bound < floor or (bound == floor and not cid_wins))):
+                    end = None
             if end is not None:
                 end = _finish(end, stops[j:], held, cap, ctx)
             if end is not None:
@@ -178,13 +188,31 @@ def _pickup_orders(order_stops):
     return [tuple(pickups), (pickups[1], pickups[0])], dropoff
 
 
+def _reach(plan, pickup):
+    """How near the plan's courier comes to the pickup (least distance from its start or any
+    stop): plans are searched nearest first so the pruning has a good floor early."""
+    x, y = pickup.loc
+    best = abs(plan.start_loc[0] - x) + abs(plan.start_loc[1] - y)
+    for s in plan.stops:
+        d = abs(s.loc[0] - x) + abs(s.loc[1] - y)
+        if d < best:
+            best = d
+    return best
+
+
 def place(plans, order_stops, traffic):
+    traffic = _fast_traffic(traffic)
     variants, dropoff = _pickup_orders(order_stops)
     best = None  # (gain, courier_id, pickup_pos, dropoff_pos, extra_seconds, pickups)
+    first = order_stops[0]
     for plan in sorted(plans, key=lambda c: c.courier_id):
+        plain = _plain(plan, traffic)
         for pickups in variants:
-            found = _best_in_plan(plan, pickups, dropoff, traffic)
-            if found is not None and (best is None or found[0] > best[0]):
+            floor = None if best is None else best[0]
+            found = _best_in_plan(plan, pickups, dropoff, traffic, floor,
+                                  best is None or plan.courier_id < best[1], plain)
+            if found is not None and (best is None or found[0] > best[0] or (
+                    found[0] == best[0] and plan.courier_id < best[1])):
                 best = (found[0], plan.courier_id) + found[1:] + (pickups,)
     if best is None:
         return None
