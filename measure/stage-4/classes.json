@@ -1,0 +1,5 @@
+{
+  "small":   {"orders": 750,  "couriers": 30,  "restaurants": 40},
+  "typical": {"orders": 3000, "couriers": 120, "restaurants": 120},
+  "largest": {"orders": 5000, "couriers": 200, "restaurants": 300}
+}
