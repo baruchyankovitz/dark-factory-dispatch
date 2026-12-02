@@ -63,3 +63,6 @@ Everything else stays by reference. Any S2.* limits (<1 s, SIGKILL persistence S
 - R10 (S3.11) scheduled_for checked against the request's `at` and the restaurant's prep_seconds after normal field validation; bool => 422; null => treated as absent? NO: null => 422 (not int).
 - R11 (S3.6) shift must be an object with exactly integer start/end; missing key, null, bool => 422.
 - R12 (S3.10) Idle for Invariant 4 = on shift at `at` and holding no order; a courier not yet started or ended does not count.
+- R13 (S3.24, MAP-REVIEW) eta is non-null only when status is `dispatched` or `picked_up`; `placed`, `delivered`, `refused` => null (the spec names statuses). A delivered order's route no longer holds it.
+- R9b (S3.1/S3.6, MAP-REVIEW) supersedes R9: S1.20 holds — a field not named for an object (inside a traffic entry or a shift object too) => 422 validation_failed.
+- R2b (S3.8) confirmed: on-shift evaluated at dispatched_at (highest accepted at); for late reports that is H, not the report's at.
