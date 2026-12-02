@@ -1,0 +1,9 @@
+# Added checks (post-seal). Sealed files under suite/ and the seal never change.
+
+## Added files
+suite/added/r14b_just_idled_in_routes.py
+  Reason: RULING R14b (plan/stage-2/map.md @ b656aaef333ebb7d86d7e1836e1d2d9af3c4bf7e)
+  clarifies S2.7 — a courier whose route changed to empty (just delivered its last order)
+  MUST be listed in `routes` with empty stops; omission is allowed only when its route is
+  unchanged. The sealed S2.7/S2.12 checks verify `routes` is present and well-shaped but
+  did not assert the just-idled case.
