@@ -13,6 +13,6 @@ which also survives `docker restart`.
 
 Local run without Docker: `pip install -r requirements.txt && DATA_DIR=/tmp/d PORT=8080 python -m dispatch_service.main`.
 
-Layout: `dispatch_service/policy.py` is the decision module (the stage-4 starting policy: plan of stops per courier with traffic, shifts and a dispatch window);
+Layout: `dispatch_service/policy.py` is the decision module (the stage-4 starting policy: the stage-3 plan of stops per courier, with two-restaurant orders, cancellations, offline couriers and undo);
 `eta.py` delivery estimates, `geo.py` traffic arithmetic;
 `state.py` holds the state, `engine.py` the operations on it, `reads.py` the views, `console.html` the operations console, `app.py` the HTTP layer, `store.py` durable storage.
