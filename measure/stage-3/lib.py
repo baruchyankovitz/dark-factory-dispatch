@@ -60,7 +60,8 @@ class Service:
         self.port = free_port()
         env = dict(os.environ, PORT=str(self.port), DATA_DIR=self.dir)
         self.proc = subprocess.Popen([py, "-m", "dispatch_service.main"], cwd=stage_dir, env=env,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                     stdout=subprocess.DEVNULL,
+                                     stderr=open(os.environ.get("SVC_ERR", os.devnull), "ab"))
         self.url = f"http://127.0.0.1:{self.port}"
         import httpx
         for _ in range(300):
