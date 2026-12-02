@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from . import console, engine, importer, reads, validation as v
+from .eta import Etas
 from .errors import ApiError, validation
 from .state import State, route_of
 from .store import Store
@@ -89,20 +90,20 @@ class Ctx:
 def post_order(c):
     st = c.state
     body = c.json()
-    rid, drop, price, at = v.order_body(body, st.cfg["restaurants"])
+    rid, drop, price, at, scheduled = v.order_body(body, st.cfg["restaurants"])
     key = c.idem_key()
     hit = c.replay(key, body)
     if hit:
         return hit
     c.check_time(at)
-    order = engine.try_place(st, c.ident, rid, drop, price, at)
+    order = engine.try_place(st, c.ident, rid, drop, price, at, scheduled)
     if order is None:
         status, resp = err(409, "no_capacity", "order cannot be delivered")
         return c.finish(key, body, status, resp)
     st.raise_time(at)
-    dispatches, touched = engine.dispatch_pass(st, at)
-    routes = engine.finish_response(st, at, touched)
-    return c.finish(key, body, 201, {"order": reads.public_order(order),
+    dispatches, touched = engine.dispatch_pass(st, st.max_at)
+    routes = engine.finish_response(st, st.max_at, touched)
+    return c.finish(key, body, 201, {"order": reads.public_order(order, etas=Etas(st)),
                                      "dispatches": dispatches, "routes": routes})
 
 
@@ -113,7 +114,7 @@ def get_order(c):
     as_of = c.as_of()
     if as_of is not None and o["placed_at"] > as_of:
         raise ApiError(404, "not_found", "no such order")
-    return 200, reads.public_order(o, as_of)
+    return 200, reads.public_order(o, as_of, Etas(c.state))
 
 
 def list_orders(c):
@@ -123,7 +124,7 @@ def list_orders(c):
     if "status" in q and status not in STATUSES:
         raise validation("unknown status")
     limit, after = c.query_limit_after(st.orders)
-    orders, more = reads.list_orders(st, status, limit, after)
+    orders, more = reads.list_orders(st, status, limit, after, Etas(st))
     return 200, {"orders": orders, "has_more": more}
 
 
@@ -153,6 +154,17 @@ def check_report(st, courier, event, order_id, at):
         raise ApiError(409, "not_ready", "order is not ready yet")
 
 
+def check_report_time(st, courier, event, order_id, at):
+    """A report may be late (its at below the highest accepted at), but not behind the
+    courier's previous accepted report or, for a pickup, the order's dispatch."""
+    last = courier["last_report_at"]
+    o = st.orders.get(order_id)
+    if (last is not None and at < last) or \
+            (event == "picked_up" and o is not None and o["dispatched_at"] is not None
+             and at < o["dispatched_at"]):
+        raise ApiError(409, "stale_time", "at is behind the courier's previous report")
+
+
 def post_report(c):
     st = c.state
     cid = c.params["courier_id"]
@@ -164,8 +176,8 @@ def post_report(c):
     hit = c.replay(key, body)
     if hit:
         return hit
-    c.check_time(at)
     courier = st.couriers[cid]
+    check_report_time(st, courier, event, order_id, at)
     try:
         check_report(st, courier, event, order_id, at)
     except ApiError as e:
@@ -173,8 +185,8 @@ def post_report(c):
         return c.finish(key, body, status, resp)
     engine.apply_report(st, courier, event, order_id, at)
     st.raise_time(at)
-    dispatches, touched = engine.dispatch_pass(st, at)
-    routes = engine.finish_response(st, at, touched | {cid})
+    dispatches, touched = engine.dispatch_pass(st, st.max_at)
+    routes = engine.finish_response(st, st.max_at, touched | {cid})
     return c.finish(key, body, 200, {"courier": reads.public_courier(courier),
                                      "dispatches": dispatches, "routes": routes})
 

@@ -31,30 +31,35 @@ def stop_of(st, oid, action):
 
 def courier_plan(st, c, now):
     moving = c["moving"]
+    shift = c["shift"]
     lock = 0
     if moving:
         held = set(c["held"])
         lock = next((i for i, s in enumerate(c["plan"]) if s[0] in held), -1) + 1
-    return policy.CourierPlan(c["courier_id"], c["capacity"], tuple(c["held"]),
-                              c["left_at"] if moving else now, _tup(c["location"]), lock,
-                              tuple(stop_of(st, s[0], s[1]) for s in c["plan"]))
+    start = c["left_at"] if moving else now
+    if shift is not None:
+        start = max(start, shift["start"])
+    return policy.CourierPlan(c["courier_id"], c["capacity"], tuple(c["held"]), start,
+                              _tup(c["location"]), lock,
+                              tuple(stop_of(st, s[0], s[1]) for s in c["plan"]),
+                              None if shift is None else (shift["start"], shift["end"]))
 
 
-def try_place(st, customer_id, rid, drop, price, at):
+def try_place(st, customer_id, rid, drop, price, at, scheduled=None):
     """Returns the new order, or None if refused."""
     r = st.cfg["restaurants"][rid]
-    ready = at + r["prep_seconds"]
-    promised = ready + travel_seconds(tuple(r["location"]), drop) + 900
+    ready = at + r["prep_seconds"] if scheduled is None else scheduled
+    promised = ready + travel_seconds(tuple(r["location"]), drop, ready, st.traffic) + 900
     oid = "o%d" % st.next_order
     order = {"order_id": oid, "customer_id": customer_id, "restaurant_id": rid,
              "dropoff": loc_dict(drop), "price": price, "status": "placed",
              "placed_at": at, "ready_at": ready, "promised_by": promised,
              "courier_id": None, "dispatched_at": None, "picked_up_at": None,
-             "delivered_at": None, "pay": 0}
+             "delivered_at": None, "pay": 0, "scheduled_for": scheduled}
     st.orders[oid] = order      # stop_of needs it; removed again on refusal
     pair = (stop_of(st, oid, PICKUP), stop_of(st, oid, DROPOFF))
     plans = [courier_plan(st, st.couriers[cid], at) for cid in st.courier_ids]
-    choice = policy.place(plans, pair)
+    choice = policy.place(plans, pair, st.traffic)
     if choice is None:
         del st.orders[oid]
         st.stop_cache.pop((oid, PICKUP), None)
@@ -83,7 +88,8 @@ def _move_order(st, oid, to):
 
 
 def dispatch_pass(st, at):
-    """Dispatch what the policy says. Returns (dispatches, touched couriers)."""
+    """Dispatch what the policy says, at `at` (the highest accepted at). Returns
+    (dispatches, touched couriers)."""
     plans = []      # only couriers that are idle or have planned orders can matter here
     for cid in st.courier_ids:
         c = st.couriers[cid]
@@ -91,7 +97,7 @@ def dispatch_pass(st, at):
             plans.append(courier_plan(st, c, at))
     touched = set()
     out = []
-    for cid, oid in policy.select_dispatches(plans, at):
+    for cid, oid in policy.select_dispatches(plans, at, st.traffic):
         c, o = st.couriers[cid], st.orders[oid]
         if [oid, PICKUP] not in c["plan"]:
             _move_order(st, oid, cid)
@@ -131,6 +137,7 @@ def apply_report(st, c, event, order_id, at):
         st.put_order(b)
     c["plan"].remove(stop)
     c["moving"] = False
+    c["last_report_at"] = at
     if event == "picked_up":
         o["status"], o["picked_up_at"] = "picked_up", at
         c["location"] = loc_dict(there)

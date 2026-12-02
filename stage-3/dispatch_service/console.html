@@ -129,6 +129,7 @@
       row.appendChild(el("span", "id", c.courier_id));
       row.appendChild(el("span", "pill", c.status, "courier-" + c.courier_id + "-status"));
       row.appendChild(el("span", "", c.order_ids.length + "/" + c.capacity, "courier-" + c.courier_id + "-load"));
+      row.appendChild(el("span", "", c.shift ? c.shift.start + "-" + c.shift.end : "", "courier-" + c.courier_id + "-shift"));
       row.appendChild(el("span", "wide", routeText(c.route), "courier-" + c.courier_id + "-route"));
       couriers.appendChild(row);
     });

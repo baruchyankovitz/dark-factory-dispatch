@@ -6,7 +6,10 @@ A courier is a dict: courier_id, location, delivered_count, capacity,
   plan   - [[order_id, action], ...]: its route's stops plus the stops of orders planned
            for it and not yet dispatched,
   moving - True from the response that sends it on its way until it reports its first stop,
-  left_at - the `at` of the response that sent it on its way.
+  left_at - the `at` of the response that sent it on its way (it left from `location`, which
+           only changes at a report),
+  shift   - {"start", "end"} or None,
+  last_report_at - `at` of its last accepted report, None if it has made none.
 Its route is the plan restricted to the orders it holds (see `route_of`).
 """
 import json
@@ -31,7 +34,8 @@ class State:
     def __init__(self):
         self.ops = []
         self.clear = False
-        self._empty({"restaurants": {}, "couriers": {}, "customers": {}, "ops_token": None})
+        self._empty({"restaurants": {}, "couriers": {}, "customers": {}, "ops_token": None,
+                      "traffic": [[0, 20]]})
 
     # ---- construction -------------------------------------------------
     def _empty(self, cfg):
@@ -43,11 +47,13 @@ class State:
             self.tokens[c["token"]] = ("courier", cid)
         for uid, u in cfg["customers"].items():
             self.tokens[u["token"]] = ("customer", uid)
+        self.traffic = tuple((r[0], r[1]) for r in cfg["traffic"])
         self.couriers = {}
         for cid, c in cfg["couriers"].items():
             self.couriers[cid] = {"courier_id": cid, "location": loc_dict(c["location"]),
                                   "delivered_count": 0, "capacity": c.get("capacity", 1),
-                                  "held": [], "plan": [], "moving": False, "left_at": 0}
+                                  "held": [], "plan": [], "moving": False, "left_at": 0,
+                                  "shift": c.get("shift"), "last_report_at": None}
         self.courier_ids = sorted(self.couriers)
         self.orders = {}
         self.order_index = []
@@ -99,7 +105,7 @@ class State:
                     couriers, orders, ledger, idem)
 
     def export(self):
-        return {"format": "dispatch-state", "version": 2, "config": self.cfg,
+        return {"format": "dispatch-state", "version": 3, "config": self.cfg,
                 "max_at": self.max_at, "next_order": self.next_order,
                 "couriers": list(self.couriers.values()),
                 "orders": [self.orders[i] for _, i in self.order_index],

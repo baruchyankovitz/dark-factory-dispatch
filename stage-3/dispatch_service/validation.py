@@ -36,15 +36,43 @@ def at_value(v):
     return int_in(v, 0, None, "at")
 
 
+def shift(v):
+    require_object(v, ("start", "end"))
+    start, end = int_in(v["start"], 0, None, "shift.start"), int_in(v["end"], 0, None, "shift.end")
+    if start >= end:
+        raise validation("shift.start must be below shift.end")
+    return {"start": start, "end": end}
+
+
+def traffic_table(v):
+    """[[from, seconds_per_block], ...]: first from 0, from strictly rising."""
+    if not isinstance(v, list) or not v:
+        raise validation("traffic must be a non-empty list")
+    rows = []
+    for e in v:
+        if not isinstance(e, dict) or "from" not in e or "seconds_per_block" not in e:
+            raise validation("traffic entries need from and seconds_per_block")
+        rows.append([int_in(e["from"], 0, None, "traffic.from"),
+                     int_in(e["seconds_per_block"], 5, 120, "seconds_per_block")])
+    if rows[0][0] != 0 or any(a[0] >= b[0] for a, b in zip(rows, rows[1:])):
+        raise validation("traffic must start at 0 and rise strictly")
+    return rows
+
+
 def order_body(body, restaurants):
-    require_object(body, ("restaurant_id", "dropoff", "price", "at"))
+    require_object(body, ("restaurant_id", "dropoff", "price", "at"), optional=("scheduled_for",))
     rid = non_empty_str(body["restaurant_id"], "restaurant_id")
     drop = location(body["dropoff"], "dropoff")
     price = int_in(body["price"], 1000, 100000, "price")
     at = at_value(body["at"])
     if rid not in restaurants:
         raise validation("unknown restaurant_id")
-    return rid, drop, price, at
+    scheduled = None
+    if "scheduled_for" in body:
+        scheduled = int_in(body["scheduled_for"], 0, None, "scheduled_for")
+        if scheduled < at + restaurants[rid]["prep_seconds"]:
+            raise validation("scheduled_for is earlier than at plus preparation time")
+    return rid, drop, price, at, scheduled
 
 
 def report_body(body):
@@ -60,7 +88,8 @@ def tick_body(body):
 
 
 def reset_body(body):
-    require_object(body, ("restaurants", "couriers", "customers", "ops_token"))
+    require_object(body, ("restaurants", "couriers", "customers", "ops_token"),
+                   optional=("traffic",))
     for key in ("restaurants", "couriers", "customers"):
         if not isinstance(body[key], list):
             raise validation(key + " must be a list")
@@ -82,14 +111,15 @@ def reset_body(body):
         restaurants[rid] = {"restaurant_id": rid, "location": list(location(r["location"])),
                             "prep_seconds": int_in(r["prep_seconds"], 0, None, "prep_seconds")}
     for c in body["couriers"]:
-        require_object(c, ("courier_id", "location", "token"), optional=("capacity",))
+        require_object(c, ("courier_id", "location", "token"), optional=("capacity", "shift"))
         cid = non_empty_str(c["courier_id"], "courier_id")
         if cid in couriers:
             raise validation("duplicate courier_id")
         unique_token(c["token"])
         couriers[cid] = {"courier_id": cid, "location": list(location(c["location"])),
                          "token": c["token"],
-                         "capacity": int_in(c.get("capacity", 1), 1, 4, "capacity")}
+                         "capacity": int_in(c.get("capacity", 1), 1, 4, "capacity"),
+                         "shift": shift(c["shift"]) if "shift" in c else None}
     for u in body["customers"]:
         require_object(u, ("customer_id", "token"))
         uid = non_empty_str(u["customer_id"], "customer_id")
@@ -98,4 +128,5 @@ def reset_body(body):
         unique_token(u["token"])
         customers[uid] = {"customer_id": uid, "token": u["token"]}
     return {"restaurants": restaurants, "couriers": couriers, "customers": customers,
-            "ops_token": ops}
+            "ops_token": ops, "traffic": traffic_table(body.get("traffic", [{
+                "from": 0, "seconds_per_block": 20}]))}

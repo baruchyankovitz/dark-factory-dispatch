@@ -1,6 +1,7 @@
-"""Strict validation of an exported state document (spec section 11): a stage-2 export
-(version 2) or one exported by the stage-1 service (version 1), which is upgraded to the
-stage-2 form: capacity 1 couriers whose route and holds come from their orders."""
+"""Strict validation of an exported state document (spec section 11): a stage-3 export
+(version 3), a stage-2 export (version 2) or one exported by the stage-1 service (version 1).
+Older documents are upgraded to the stage-3 form: no scheduled orders, no shifts, 20 s per
+block; a stage-1 courier has capacity 1 and its route and holds come from its orders."""
 from .errors import validation
 from .validation import is_int
 
@@ -8,9 +9,11 @@ ORDER_KEYS = {"order_id", "customer_id", "restaurant_id", "dropoff", "price", "s
               "placed_at", "ready_at", "promised_by", "courier_id", "dispatched_at",
               "picked_up_at", "delivered_at"}
 ORDER_KEYS_V2 = ORDER_KEYS | {"pay"}
+ORDER_KEYS_V3 = ORDER_KEYS_V2 | {"scheduled_for"}
 COURIER_KEYS_V1 = {"courier_id", "status", "location", "order_id", "delivered_count", "queue"}
 COURIER_KEYS = {"courier_id", "location", "delivered_count", "capacity", "held", "plan",
                 "moving", "left_at"}
+COURIER_KEYS_V3 = COURIER_KEYS | {"shift", "last_report_at"}
 LEDGER_KEYS = {"order_id", "courier_id", "restaurant_id", "price", "restaurant", "courier",
                "platform"}
 IDEM_KEYS = {"caller", "key", "path", "body", "status", "response"}
@@ -48,8 +51,25 @@ def _loc_dict(v):
     _need(all(is_int(v[k]) and 0 <= v[k] <= 399 for k in "xy"))
 
 
+def _shift(v):
+    _need(v is None or (isinstance(v, dict) and set(v) == {"start", "end"}
+                        and all(is_int(v[k]) and v[k] >= 0 for k in v) and v["start"] < v["end"]))
+
+
+def _traffic(rows):
+    _need(isinstance(rows, list) and rows and all(
+        isinstance(r, list) and len(r) == 2 and is_int(r[0]) and is_int(r[1])
+        and 5 <= r[1] <= 120 for r in rows))
+    _need(rows[0][0] == 0 and all(a[0] < b[0] for a, b in zip(rows, rows[1:])))
+
+
 def _config(cfg, version):
-    _keys(cfg, {"restaurants", "couriers", "customers", "ops_token"})
+    _keys(cfg, {"restaurants", "couriers", "customers", "ops_token"}
+          | ({"traffic"} if version == 3 else set()))
+    if version == 3:
+        _traffic(cfg["traffic"])
+    else:
+        cfg["traffic"] = [[0, 20]]
     _str(cfg["ops_token"])
     tokens = {cfg["ops_token"]}
     for rid, r in cfg["restaurants"].items():
@@ -58,9 +78,14 @@ def _config(cfg, version):
         _loc_list(r["location"])
         _int(r["prep_seconds"])
     for cid, c in cfg["couriers"].items():
-        _keys(c, {"courier_id", "location", "token"} | ({"capacity"} if version == 2 else set()))
+        _keys(c, {"courier_id", "location", "token"}
+              | ({"capacity"} if version >= 2 else set()) | ({"shift"} if version == 3 else set()))
         _need(c["courier_id"] == cid)
-        if version == 2:
+        if version == 3:
+            _shift(c["shift"])
+        else:
+            c["shift"] = None
+        if version >= 2:
             _need(is_int(c["capacity"]) and 1 <= c["capacity"] <= 4)
         else:
             c["capacity"] = 1
@@ -75,7 +100,13 @@ def _config(cfg, version):
     _need(len(tokens) == 2 + len(cfg["couriers"]) + len(cfg["customers"]) - 1)
 
 
-def _courier_v2(c, cfg, order_ids):
+def _courier_v2(c, cfg, order_ids, version, orders):
+    if version == 3:
+        _need(c["shift"] == cfg["couriers"][c["courier_id"]]["shift"])
+        _opt_int(c["last_report_at"])
+    else:
+        c["shift"] = None
+        c["last_report_at"] = _last_report(c, orders)
     _need(c["capacity"] == cfg["couriers"][c["courier_id"]]["capacity"])
     _need(isinstance(c["held"], list) and all(h in order_ids for h in c["held"]))
     _need(len(set(c["held"])) == len(c["held"]) <= c["capacity"])
@@ -85,6 +116,13 @@ def _courier_v2(c, cfg, order_ids):
               and s[1] in ("pickup", "dropoff"))
     _need(isinstance(c["moving"], bool))
     _int(c["left_at"])
+
+
+def _last_report(c, orders):
+    """When the courier made its last report: the latest pick-up or delivery of its orders."""
+    times = [t for o in orders if o["courier_id"] == c["courier_id"]
+             for t in (o["picked_up_at"], o["delivered_at"]) if t is not None]
+    return max(times) if times else None
 
 
 def _upgrade_courier(c, cfg, orders, order_ids):
@@ -108,13 +146,14 @@ def _upgrade_courier(c, cfg, orders, order_ids):
         plan += [[q, "pickup"], [q, "dropoff"]]
     return {"courier_id": c["courier_id"], "location": c["location"],
             "delivered_count": c["delivered_count"], "capacity": 1, "held": held,
-            "plan": plan, "moving": c["status"] != "idle", "left_at": left_at}
+            "plan": plan, "moving": c["status"] != "idle", "left_at": left_at,
+            "shift": None, "last_report_at": _last_report(c, orders)}
 
 
 def validate(doc):
     try:
         _keys(doc, TOP_KEYS)
-        _need(doc["format"] == "dispatch-state" and doc["version"] in (1, 2)
+        _need(doc["format"] == "dispatch-state" and doc["version"] in (1, 2, 3)
               and is_int(doc["version"]))
         version = doc["version"]
         cfg = doc["config"]
@@ -125,11 +164,16 @@ def validate(doc):
                                                      "idempotency")))
         order_ids = set()
         for o in doc["orders"]:
-            _keys(o, ORDER_KEYS_V2 if version == 2 else ORDER_KEYS)
+            _keys(o, ORDER_KEYS if version == 1 else ORDER_KEYS_V2 if version == 2
+                  else ORDER_KEYS_V3)
             if version == 1:
                 o["pay"] = 0
             else:
                 _int(o["pay"])
+            if version < 3:
+                o["scheduled_for"] = None
+            else:
+                _opt_int(o["scheduled_for"])
             _str(o["order_id"])
             _need(o["order_id"] not in order_ids)
             order_ids.add(o["order_id"])
@@ -144,13 +188,14 @@ def validate(doc):
                 _opt_int(o[k])
         seen, upgraded = set(), []
         for c in doc["couriers"]:
-            _keys(c, COURIER_KEYS if version == 2 else COURIER_KEYS_V1)
+            _keys(c, COURIER_KEYS_V1 if version == 1 else COURIER_KEYS if version == 2
+                  else COURIER_KEYS_V3)
             _need(c["courier_id"] in cfg["couriers"] and c["courier_id"] not in seen)
             seen.add(c["courier_id"])
             _loc_dict(c["location"])
             _int(c["delivered_count"])
-            if version == 2:
-                _courier_v2(c, cfg, order_ids)
+            if version >= 2:
+                _courier_v2(c, cfg, order_ids, version, doc["orders"])
             else:
                 upgraded.append(_upgrade_courier(c, cfg, doc["orders"], order_ids))
         _need(seen == set(cfg["couriers"]))
