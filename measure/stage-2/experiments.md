@@ -16,3 +16,16 @@ Reference tuning value as % of day prices: small 84.2, typical 93.5, largest 95.
 
 Candidate 1 (revision 9529b995) holdout 12 seeds/class, real service, 0 broken: small +11.4 ± 2.7 (min -5.5), typical +12.0 ± 1.1 (min +6.9), largest +12.2 ± 2.3 (min -5.0);
 mean gain +11.9, mean score +12.2. Worst p99 in container (2 vCPU, 3 GiB, capacity 4 x 200 couriers, 50 in flight): 205 ms.
+
+## After candidate 1 (9529b995, verifier PASS) — all on tuning seeds, 8/class, built on 9529b99; none kept
+| # | hypothesis / change | tuning gain small / typical / largest | kept |
+|---|---|---|---|
+| 5 | Choose the courier by gain minus lam*extra seconds (SEL=1/2) | +13.9 / -8.8 / -25 ; +11.4 / -4.8 / -22 | reverted |
+| 6 | Among couriers within 3% / 10% of the best gain take the one adding the fewest seconds | +11.1 / -10.9 / -30 ; +3.0 / -48.7 / -88.7 | reverted: the reference tie-break (lowest courier_id = packing load) is much better than "nearest" |
+| 7 | Among couriers within 0 / 3% of the best gain take the busiest (most stops) | +12.0 / +3.1 / -7.8 ; +8.9 / -9.3 / -23.0 | reverted |
+| 8 | Nearest-courier tie-break only while time is plentiful (scarcity 0 / <= 40) | +7.2 / +11.5 / +3.2 ; +8.5 / +5.2 / -3.9 | reverted |
+| 9 | Scarcity from seats used (planned+held orders / total capacity), ramps 30-70, 20-60, 40-90 | mean 11.1 / 11.2 / 11.0 vs 11.4 | reverted: same plateau, signal does not matter |
+| 1b | Re-plan the chosen courier's stops after insertion (see #1) | -2.0 (noise) | reverted |
+
+Conclusion: the plateau of candidate 1 (thr 50 %, 1.0 per scarce second, ramp 50-90 % of couriers busy) holds in every variant tried; the gain
+comes from accepting more orders when time is scarce but pricing the courier time they use. Remaining budget is kept for verification of candidate 1.
