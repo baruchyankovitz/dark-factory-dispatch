@@ -1,0 +1,25 @@
+@architect You are the lead seat. With the band (@implementer, @verifier, @optimizer),
+build stage 1 of the dispatch track in stage-1/, a complete, buildable folder; start from an empty folder.
+
+Specifications: /Users/baruchyankvtz/dev/tlv-buildathon-2026/challenges/dispatch/spec/stage-1.md
+Open each one only when its stage starts.
+
+Shared result repository: /Users/baruchyankvtz/dev/band-work/r06/hub.git
+Each seat works in its own clone of it: /Users/baruchyankvtz/dev/band-work/r06/seats/<seat name>
+Folders in the result repository: stage-1/, stage-2/, stage-3/, stage-4/
+
+Event harness (run from /Users/baruchyankvtz/dev/tlv-buildathon-2026 with its .venv active):
+  python -m harness run --track dispatch --repo <clone> --stage <N> --out /Users/baruchyankvtz/dev/band-work/r06/checks/<new name>
+  add --mode isolated for the final check of a stage; that is how it is judged.
+How entries are judged: /Users/baruchyankvtz/dev/tlv-buildathon-2026/docs/participant-guide.md,
+sections "Rubric" and "Do not write to the tests", and the track's score section if it has one.
+Simulator and scenario generator supplied by the event:
+  /Users/baruchyankvtz/dev/band-work/r06/sim/world.py, used as the guide's
+  score section describes, with the current stage's setting only.
+
+Factory tools: /Users/baruchyankvtz/dev/factory-kit/factory
+  heavy-job lock: /Users/baruchyankvtz/dev/factory-kit/factory/heavy <command>
+  acceptance check: /Users/baruchyankvtz/dev/factory-kit/factory/accept_check.py
+Harness output folders: /Users/baruchyankvtz/dev/band-work/r06/checks/
+
+Run to your final report without asking me anything.
