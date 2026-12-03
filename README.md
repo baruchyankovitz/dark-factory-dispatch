@@ -33,7 +33,7 @@ the package, so these are the band's own measurements. Stage 2 was dispatched tw
 |---|---|---|
 | architect | claude-sonnet-5-5 | acceptance map, handoffs, rulings, acceptance gates |
 | implementer | claude-sonnet-5-5 | the stage folder |
-| verifier | deepseek-v4-pro | a suite written and sealed before it sees code; verdicts, attacks, planted faults |
+| verifier | deepseek-v4-pro | a suite written and sealed before it sees the stage's new code; verdicts, attacks, planted faults |
 | optimizer | claude-sonnet-5-5 | measurement, and the decision module after the first gate |
 
 All four run in Claude Code. Mandates: [`mandates/`](mandates).
@@ -55,9 +55,9 @@ verification/             the verifier: stage-N/seal (hashes of the sealed suite
                           1-3), screens/ (stages 2-3)
 measure/                  the optimizer: per-stage tooling, experiments.md,
                           report-<revision>.json, reference.json
-factory/                  the controls: guard.py (hook on every tool call), ownership.py
-                          (hook on the shared repository), accept_check.py (acceptance
-                          program), setup.sh, seat-claude, room_stats.py, heavy
+factory/                  the controls: guard.py (hook on every read, search and shell
+                          call), ownership.py (hook on the shared repository),
+                          accept_check.py (acceptance program), setup.sh, seat-claude, room_stats.py, heavy
 src/, configure-seats.sh, DISPATCH.md, dispatch/   mandate sources, seat setup, the
                           dispatch template and the four texts sent in this run
 ```
@@ -71,7 +71,8 @@ Good places to start:
   `room-4.json`.
 - The verifier working blind: its tool calls in each room before `verification/stage-N/seal`
   lands on main. The guard refused two attempts to list the open stage's folder
-  (`room-3.json` at 11:48:55Z, `room-4.json` at 20:14:41Z).
+  (`room-3.json` at 11:48:55Z, `room-4.json` at 20:14:41Z). It did read the accepted previous
+  stage's code (FACTORY.md §5).
 - A push the hub refused: `room-1.json` at 22:54:38Z. The optimizer's merge commit carried a
   file the verifier owns.
 

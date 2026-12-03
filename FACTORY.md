@@ -4,8 +4,9 @@ This factory builds a staged service from a written specification with no human 
 after one task message per stage. Four Claude Code seats share one Band Desktop room per stage
 and one git repository. What makes it different from a set of well-written prompts is that
 the rules that decide whether the work can be trusted are **enforced by code the seats cannot
-talk their way around**: a hook in front of every tool call, a hook on the shared repository,
-and an acceptance program that reads the git history.
+talk their way around**: a hook in front of every read, search and
+shell call, a hook on the shared repository, and an acceptance program that reads the git
+history.
 
 In the submitted run (r06) all four stages were accepted by the factory's own gates, with
 one human message in each room. Stage 2 had to be dispatched twice after my laptop went to
@@ -17,7 +18,7 @@ sleep in the middle of the first attempt; §8 gives the details.
 |---|---|---|---|---|---|
 | `architect` | Claude Code | claude-sonnet-5-5 | medium | the acceptance map (`plan/`), the handoff, rulings on ambiguity, gate 1 and gate 2, the final report | write or fix product code |
 | `implementer` | Claude Code | claude-sonnet-5-5 | medium | the stage folder (`stage-N/`) | read the verifier's suite or the shipped test sources |
-| `verifier` | Claude Code | **deepseek-v4-pro** | high | the acceptance suite, verdicts, attack pass, planted faults (`verification/`) | look at product code before its suite is sealed; fix code |
+| `verifier` | Claude Code | **deepseek-v4-pro** | high | the acceptance suite, verdicts, attack pass, planted faults (`verification/`) | look at the open stage's code before its suite is sealed; fix code |
 | `optimizer` | Claude Code | claude-sonnet-5-5 | high | measurement (`measure/`), and after gate 1 the decision module named in `plan/OWNERS` | change anything outside that module |
 
 The verifier runs on a different model family on purpose: a checker that thinks like the
@@ -35,19 +36,23 @@ names this track.
 2. **Map.** The architect turns every requirement into a numbered acceptance map
    (`plan/stage-N/map.md`) and splits the stage into 2–4 work items.
 3. **Handoff.** One `HANDOFF` to all three seats carries the full specification text
-   verbatim and the map by file and commit. Over 15,000 characters it goes in numbered parts,
-   each sent as the reply to the first `ACK` on the previous part.
+   verbatim and the map by file and commit. A long one goes in numbered parts
+   (a message holds 15,000 characters), each sent as the reply to the first `ACK` on the previous part.
 4. **Blind suite.** The verifier writes its acceptance suite from the specification and the
-   map alone, and **seals** it (`verification/stage-N/seal`: SHA-256 and path of every suite
-   file), then posts `MAP-REVIEW` and the seal hash. The target is 20 minutes from the
+   map, dry-runs it against the accepted previous stage (a stub in stage 1) and **seals** it
+   (`verification/stage-N/seal`: SHA-256 and path of every suite file), then posts `MAP-REVIEW` and the seal hash. The target is 20 minutes from the
    handoff; in r06 the four seals took 13, 23, 26 and 16.
 5. **Build.** The implementer builds and commits as soon as something works; it never waits
    for the seal. It offers work items, one or several together, as a `CANDIDATE` with an
    exact revision.
 6. **Verdict.** The verifier judges each candidate at its exact revision in a clone of its
-   own: sealed and added checks every time, and the optimizer's candidates also on seeds of
-   its own. Before a stage's first `PASS` on a complete candidate it adds the event harness, a
-   restart test (`kill -9`), an attack pass and planted faults (§5 says where r06 fell short).
+   own: the sealed suite and `suite/added/corrections.py` every time, and the optimizer's
+   candidates also on seeds of its own. One added check was not run every time: the browser
+   check of the console, which in stage 4 is also the correction of sealed check S4.29. It
+   was not repeated for `fbd91d5` or for stage 4's last five candidates, though those five
+   verdicts cite it.
+   Before a stage's first `PASS` on a complete candidate it adds the event harness, a restart
+   test (`kill -9`), an attack pass and planted faults (§5 says where r06 fell short).
    `PASS` or `BLOCK`, always naming the revision.
 7. **Gate 1.** A `PASS` on `scope: complete` makes that revision the reference. The
    architect hands the decision module to the optimizer in `plan/OWNERS`.
@@ -77,20 +82,24 @@ the rules that protect independence cannot be broken by any seat, including the 
 | Choice | Why | Cost |
 |---|---|---|
 | Verifier on another model family (DeepSeek) | independent judgement, not a second opinion from the same model | one extra provider, one extra key; DeepSeek doubles its price at peak hours, so dispatches go outside them when they can (stage 2 did not, §7) |
-| Verifier blind until its seal, enforced by the guard | the suite comes from the specification, not from the code | no verdict until the seal, 13–26 minutes after the handoff in r06; some sealed checks turn out wrong and are withdrawn and replaced, with the reason recorded; the guard also refused harmless commands (§5) |
+| Verifier blind until its seal, enforced by the guard | the suite comes from the specification, not from the new stage's code | no verdict until the seal, 13–26 minutes after the handoff in r06; some sealed checks turn out wrong and are withdrawn and replaced, with the reason recorded; the guard also refused harmless commands (§5) |
 | Implementer never waits for the seal | waiting deadlocked development runs | the seal is evidence of independence, not of order |
 | Dedicated optimizer that owns one module after gate 1 | the decision quality is 30% of the judging and needs its own seat and measurement | one more seat's tokens; every candidate goes through the verifier again |
 | Optimizer scores as judged (`max(0, gain)`, broken day = 0, class means, holdout seeds) | a rule like "never lose a single day" ships the starting policy and scores 0 | more simulated days per decision |
 | Mature libraries for infrastructure (Starlette, uvicorn) | a hand-written HTTP server in r05 broke the latency budget and had to be rewritten late | pinned dependencies installed at build time |
 | One room per stage, one dispatch per stage | a stage can be checked, and balances topped up, between stages | four human messages instead of one |
-| Short turns | a reply leaves the room only when its turn ends; a 63-minute turn hid a seal for an hour | more, smaller turns |
+| Short turns | a reply leaves the room only when its turn ends; a 63-minute turn hid a seal for an hour | more, smaller turns; in r06 one optimizer turn still held a finding for 97 min 40 s (§5) |
 
 ## 5. How the factory catches and recovers from bad work (r06)
 
-- **The verifier worked blind.** In the four rooms, no tool call the verifier made before its
-  seal returned a line of the open stage's code, and every verdict came after the seal. The
-  guard refused two attempts to list the open stage's folder (stage 3 at 11:48:55Z, stage 4
-  at 20:14:41Z). It was also too broad: ten more refusals before the seals hit harmless calls
+- **The verifier worked blind to the new code.** Before its seal no tool call it made returned
+  a file from the open stage's folder, and every verdict came after the seal. It was not
+  blind to the accepted previous stage: it dry-ran its suites in stages 2 and 4 against that
+  service, and read part of `stage-1/dispatch_service/app.py` (`room-2.json`, 08:40:50Z) and
+  all of `stage-3/dispatch_service/app.py` (`room-4.json`, 20:16:55Z). The open folder starts
+  as a copy of the previous one, so it had seen that inherited code, but none of the new
+  stage's changes. The guard refused two attempts to list the open stage's folder (stage 3
+  at 11:48:55Z, stage 4 at 20:14:41Z). It was also too broad: ten more refusals before the seals hit harmless calls
   that only had `stage-N` in them, four reads of the specification file (its text was already
   in the handoff) and six commands that listed or committed the suite itself. Rewording the
   commands cost the verifier under two minutes in a stage.
@@ -108,12 +117,13 @@ the rules that protect independence cannot be broken by any seat, including the 
   was heading to (a stage-2 rule the stage-3 change broke). The optimizer, measuring the
   candidate before it (`486c634`, one validation rule apart), hit the same rule break on all
   six tuning days it played and traced it to one courier and one tick. The implementer fixed
-  it in `c3053c4`; both re-checked.
+  it in `c3053c4`; both re-checked. The optimizer wrote its finding first (11:45Z), but a
+  message leaves only when its turn ends, so it reached the room at 13:22Z, after the fix.
 - **The gate held, and the lead did not waive it.** In stage 4 the first `accept_check`
   refused `6c5e991`: no fault test yet, and the 50-couriers-offline-at-once line had p99
-  601 ms, over the factory's 300 ms ceiling (the spec allows 1 s). The architect answered
-  "I cannot waive it" and approved a narrow interface change instead: the retry of displaced
-  orders searches a bounded set of plans. The optimizer traded a little value
+  601 ms, over the factory's 300 ms ceiling (the spec allows 1 s). After a second engine
+  change (`6972fd8`) also missed that ceiling, the architect answered "I cannot waive it" and
+  approved a narrow interface change instead: the retry of displaced orders searches a bounded set of plans. The optimizer traded a little value
   (+13.37 to +13.12) for p99 246 ms, the verifier planted four faults, and the stage passed.
   This is exactly where r05 had failed (§9).
 - **Planted faults.** Stage 1: 3 planted, 3 caught. Stage 2: 3 planted, 3 caught; one of
@@ -123,8 +133,9 @@ the rules that protect independence cannot be broken by any seat, including the 
   defect. Stage 2: about 26 probes, no defect. Stage 3: 33 probes, no new defect. Stage 4:
   none. The verifier skipped it, and `accept_check.py` requires the fault test but not the
   attack pass, so the gate did not stop it (§11).
-- **Wrong checks are withdrawn, not edited.** In stages 1 and 2, ten sealed checks each turned
-  out to be the verifier's own mistakes. They stay sealed and unchanged; each is listed as
+- **Wrong checks are withdrawn, not edited.** Sealed checks withdrawn as the verifier's
+  own mistakes: 10, 10, 3 and 5 in stages 1–4 (part of one in stage 3 was reversed by a
+  ruling). They stay sealed and unchanged; each is listed as
   withdrawn in `verification/stage-N/added` with a corrected check beside it.
 - **The gate reads git, not messages.** At stage 1's gate the architect first ran
   `accept_check` on a checkout of `feaef51` itself, which had neither the verdict nor the
@@ -155,8 +166,8 @@ room: **10 h 18 min** for the four stages together (10 h 40 min if every seat ev
 such as joining the room and tool calls). Stage 2's time covers the second attempt only
 (§8).
 
-One human message per room. In stages 2, 3 and 4 every seat addressed every other seat and
-was answered; in stage 1 every pair did except the implementer and the optimizer, who never
+One human message per room. In stages 2, 3 and 4 every seat addressed every other seat, in
+both directions; in stage 1 every pair did except the implementer and the optimizer, who never
 wrote to each other. Work was spread across the seats. Share of tool calls per stage:
 verifier 37–54%, optimizer 20–33%, implementer 11–21%, architect 9–13%
 (`python3 factory/room_stats.py room-N.json`). The verifier does the most work by design: it
@@ -223,8 +234,8 @@ I report this plainly because Agent Teamwork asks for no steering and no reruns.
   22:57 on December 1, minutes before the first dispatch, and when I checked after the run
   the folder held no memory file for any run. But Claude Code also reads `CLAUDE.md` files
   from the folders above its working directory, and the seats' folders are under my home
-  folder, so every session loaded my personal `~/.claude/CLAUDE.md` (5,048 characters of
-  general rules on delegating, reviewing and reporting; nothing about this track). I found
+  folder, so every session loaded my personal `~/.claude/CLAUDE.md` (5,048 characters as
+  loaded: general rules on delegating, reviewing and reporting; nothing about this track). I found
   this in the session logs after the run. The text is in `mandates/global-CLAUDE.txt`; the
   comment in `factory/seat-claude` still says there is none, because I left that file as it
   ran. I found no sign that a seat used it: no seat ran a command it names, used its report
@@ -293,7 +304,8 @@ paths; the mandates and tools stay as they are.
 - **The judging formula written into the dispatch**, so the optimizer does not have to read
   it from the guide; and the optimizer's full time budget used before it stops.
 - **Two builders on disjoint slices** where a stage splits naturally (service and console).
-- **A dry run of the sealed suite against a stub**, to cut the number of withdrawn checks.
+- **A dry run that also checks expectations, not only crashes**: the dry runs before the seals
+  did not prevent 28 withdrawn checks, and stage 3's timed out.
 - **Seats in sandboxes**, so only the coding seat can touch the repository it owns, on top
   of the hooks, and no file of mine outside the run is loaded (§8).
 - **A narrower guard** that tells the open stage's folder from its specification file and
