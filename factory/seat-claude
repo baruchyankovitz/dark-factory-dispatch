@@ -1,0 +1,21 @@
+#!/bin/sh
+# Band starts every seat through this wrapper (Band: --spawn-command, Claude context mode
+# local_config). The seat gets its own clean Claude Code config folder: no global CLAUDE.md,
+# skills, hooks, plugins or MCP servers, and no claude.ai connectors. The seat's project
+# settings (<seat>/.claude/settings.json: the factory guard and its env) still load.
+#
+#   SEAT_CONFIG    the seat config folder; default <WORKSPACE>/band-work/seat-config
+#   FACTORY_CLAUDE the claude executable; default the first claude on PATH
+#
+# Auth: the seat config's settings.json sets apiKeyHelper, which reads the API key from
+# ~/.config/factory/anthropic-api-key (outside the kit, never in the seat's env). Without it,
+# log in once:  CLAUDE_CONFIG_DIR=<WORKSPACE>/band-work/seat-config claude   then /login
+KIT=$(cd "$(dirname "$0")/.." && pwd)
+export CLAUDE_CONFIG_DIR="${SEAT_CONFIG:-$(dirname "$KIT")/band-work/seat-config}"
+export ENABLE_CLAUDEAI_MCP_SERVERS=false
+CLAUDE="${FACTORY_CLAUDE:-$(command -v claude)}"
+# Band may start the seat with a short PATH: look in the usual install places too.
+[ -n "$CLAUDE" ] || for c in "$HOME/.local/bin/claude" "$HOME"/.nvm/versions/node/*/bin/claude \
+    /opt/homebrew/bin/claude /usr/local/bin/claude; do [ -x "$c" ] && { CLAUDE="$c"; break; }; done
+[ -n "$CLAUDE" ] || { echo "seat-claude: no claude on PATH; set FACTORY_CLAUDE" >&2; exit 127; }
+exec "$CLAUDE" "$@"
