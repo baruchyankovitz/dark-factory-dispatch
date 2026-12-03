@@ -39,12 +39,16 @@ names this track.
    each sent as the reply to the first `ACK` on the previous part.
 4. **Blind suite.** The verifier writes its acceptance suite from the specification and the
    map alone, and **seals** it (`verification/stage-N/seal`: SHA-256 and path of every suite
-   file) within 20 minutes, then posts `MAP-REVIEW` and the seal hash.
+   file), then posts `MAP-REVIEW` and the seal hash. The target is 20 minutes from the
+   handoff; in r06 the four seals took 13, 23, 26 and 16.
 5. **Build.** The implementer builds and commits as soon as something works; it never waits
-   for the seal. It offers each work item as a `CANDIDATE` with an exact revision.
-6. **Verdict.** The verifier judges each candidate from a clean clone and a clean container:
-   sealed and added checks, the event harness, a restart test (`kill -9`), an attack pass and
-   planted faults. `PASS` or `BLOCK`, always naming the revision.
+   for the seal. It offers work items, one or several together, as a `CANDIDATE` with an
+   exact revision.
+6. **Verdict.** The verifier judges each candidate at its exact revision in a clone of its
+   own: sealed and added checks every time, and the optimizer's candidates also on seeds of
+   its own. Before a stage's first `PASS` on a complete candidate it adds the event harness, a
+   restart test (`kill -9`), an attack pass and planted faults (§5 says where r06 fell short).
+   `PASS` or `BLOCK`, always naming the revision.
 7. **Gate 1.** A `PASS` on `scope: complete` makes that revision the reference. The
    architect hands the decision module to the optimizer in `plan/OWNERS`.
 8. **Optimize.** The optimizer measures the reference and its candidates on tuning and
@@ -72,8 +76,8 @@ the rules that protect independence cannot be broken by any seat, including the 
 
 | Choice | Why | Cost |
 |---|---|---|
-| Verifier on another model family (DeepSeek) | independent judgement, not a second opinion from the same model | one extra provider, one extra key; DeepSeek doubles its price at peak hours, so dispatches go outside them |
-| Verifier blind until its seal, enforced by the guard | the suite comes from the specification, not from the code | about 17–20 minutes before the first verdict; some sealed checks turn out wrong and are withdrawn and replaced, with the reason recorded |
+| Verifier on another model family (DeepSeek) | independent judgement, not a second opinion from the same model | one extra provider, one extra key; DeepSeek doubles its price at peak hours, so dispatches go outside them when they can (stage 2 did not, §7) |
+| Verifier blind until its seal, enforced by the guard | the suite comes from the specification, not from the code | no verdict until the seal, 13–26 minutes after the handoff in r06; some sealed checks turn out wrong and are withdrawn and replaced, with the reason recorded; the guard also refused harmless commands (§5) |
 | Implementer never waits for the seal | waiting deadlocked development runs | the seal is evidence of independence, not of order |
 | Dedicated optimizer that owns one module after gate 1 | the decision quality is 30% of the judging and needs its own seat and measurement | one more seat's tokens; every candidate goes through the verifier again |
 | Optimizer scores as judged (`max(0, gain)`, broken day = 0, class means, holdout seeds) | a rule like "never lose a single day" ships the starting policy and scores 0 | more simulated days per decision |
@@ -83,9 +87,18 @@ the rules that protect independence cannot be broken by any seat, including the 
 
 ## 5. How the factory catches and recovers from bad work (r06)
 
-- **The guard kept the verifier blind.** In stage 1 it refused the verifier's attempts to read
-  product code before its seal three times, and again in stages 2, 3 and 4. The verifier sealed at 17
-  minutes in stage 1 and judged after that.
+- **The verifier worked blind.** In the four rooms, no tool call the verifier made before its
+  seal returned a line of the open stage's code, and every verdict came after the seal. The
+  guard refused two attempts to list the open stage's folder (stage 3 at 11:48:55Z, stage 4
+  at 20:14:41Z). It was also too broad: ten more refusals before the seals hit harmless calls
+  that only had `stage-N` in them, four reads of the specification file (its text was already
+  in the handoff) and six commands that listed or committed the suite itself. Rewording the
+  commands cost the verifier under two minutes in a stage.
+- **The hub refused a push.** In stage 1 the optimizer merged instead of rebasing, so its
+  merge commit carried the verifier's verdict file. `ownership.py` refused it
+  (`room-1.json`, 22:54:38Z), the optimizer reset and rebased, and the merge never reached
+  main. Run again over the band's 96 commits, the same check finds no seat that touched a
+  path it does not own.
 - **A review that changed the code.** Stage 2's first candidate (`1ca8e29`) was `BLOCK`ed:
   with two couriers of capacity 1, an overdue order planned for a busy courier was not moved
   to the idle one at the tick. The verifier attached a minimal reproduction; the implementer
@@ -93,8 +106,9 @@ the rules that protect independence cannot be broken by any seat, including the 
 - **Two seats found the same regression independently.** In stage 3 the verifier `BLOCK`ed
   `184a7dd`: on seed 7 the simulator rejected a route that changed the stop a moving courier
   was heading to (a stage-2 rule the stage-3 change broke). The optimizer, measuring the
-  same revision, hit the same rule break on all six of its tuning days and traced it to one
-  courier and one tick. The implementer fixed it in `c3053c4`; both re-checked.
+  candidate before it (`486c634`, one validation rule apart), hit the same rule break on all
+  six tuning days it played and traced it to one courier and one tick. The implementer fixed
+  it in `c3053c4`; both re-checked.
 - **The gate held, and the lead did not waive it.** In stage 4 the first `accept_check`
   refused `6c5e991`: no fault test yet, and the 50-couriers-offline-at-once line had p99
   601 ms, over the factory's 300 ms ceiling (the spec allows 1 s). The architect answered
@@ -105,15 +119,20 @@ the rules that protect independence cannot be broken by any seat, including the 
 - **Planted faults.** Stage 1: 3 planted, 3 caught. Stage 2: 3 planted, 3 caught; one of
   them needed a new check (`suite/added/shared_travel_floor.py`) before it was caught.
   Stage 3: 3 caught. Stage 4: 4 planted, each caught by a sealed check.
-- **Attack passes.** Stage 1: 34 probes (boundaries, sequences, clock skew, limits), no
-  defect. Stage 2: about 26 probes, no defect.
+- **Attack passes.** Stage 1: 34 probes (boundaries, sequences, skewed load, limits), no
+  defect. Stage 2: about 26 probes, no defect. Stage 3: 33 probes, no new defect. Stage 4:
+  none. The verifier skipped it, and `accept_check.py` requires the fault test but not the
+  attack pass, so the gate did not stop it (§11).
 - **Wrong checks are withdrawn, not edited.** In stages 1 and 2, ten sealed checks each turned
   out to be the verifier's own mistakes. They stay sealed and unchanged; each is listed as
   withdrawn in `verification/stage-N/added` with a corrected check beside it.
-- **The gate refuses until the evidence exists.** At stage 1's gate the first
-  `accept_check` run failed because the verdict and the measurement report for the chosen
-  revision were not yet committed; the seats committed them and the second run passed.
-- **Restart and upgrade.** Every verdict includes `kill -9` and a restart; stage 2 also
+- **The gate reads git, not messages.** At stage 1's gate the architect first ran
+  `accept_check` on a checkout of `feaef51` itself, which had neither the verdict nor the
+  measurement report on it, and it refused. On the architect's up-to-date clone it passed
+  three seconds later.
+- **Restart and upgrade.** In every stage the first `PASS` on a complete candidate includes
+  `kill -9` and a restart (six of the 15 verdicts in all). The other nine did not repeat it,
+  including three in stage 4 whose candidates also changed engine files. Stage 2 also
   imported a real mid-day stage-1 export.
 
 ## 6. Results of the submitted run (r06)
@@ -121,29 +140,35 @@ the rules that protect independence cannot be broken by any seat, including the 
 | Stage | Delivery in room | Verdicts | Accepted revision | Held-out gain over the starting policy (small / typical / largest, mean) | Worst p99 at 50 in flight |
 |---|---|---|---|---|---|
 | 1 | 2 h 11 min | 3 PASS | `feaef51` | +13.4 / +28.2 / +31.3, **mean +24.3** | 122.8 ms |
-| 2 | 2 h 35 min | 1 BLOCK, 2 PASS | `9529b99` | +11.4 / +12.0 / +12.2, **mean +12.2** | 205 ms |
+| 2 | 2 h 35 min | 1 BLOCK, 2 PASS | `9529b99` | +11.9 / +12.0 / +12.7, **mean +12.2** | 205 ms |
 | 3 | 2 h 20 min | 1 BLOCK, 2 PASS | `fbd91d5` | +12.7 / +15.3 / +14.3, **mean +14.1** (verifier's own seeds: +14.6) | 261 ms |
 | 4 | 3 h 12 min | 6 PASS | `acb62ba` | +12.2 / +14.0 / +13.2, **mean +13.1** | 246 ms |
 
 Gain is `100 × (value − starting) / (sum of order prices − starting)`, measured by the
-optimizer on held-out seeds with the event's simulator; the verifier re-measures each
-candidate on its own seeds. The judges' held days are not available locally.
+optimizer on held-out seeds with the event's simulator, and a day below the starting policy
+counts as 0, as the judges score it. Only stage 2 had such days: without that rule its mean
+is +11.9. The verifier re-measures each optimizer candidate on its own seeds. The judges'
+held days are not available locally.
 
 Delivery is measured from the first to the last text message a seat sent in the stage's
 room: **10 h 18 min** for the four stages together (10 h 40 min if every seat event counts,
 such as joining the room and tool calls). Stage 2's time covers the second attempt only
 (§8).
 
-One human message per room; every seat addressed every other seat and was answered. Work
-was spread across the seats. Share of tool calls per stage: verifier 37–54%, optimizer
-20–33%, implementer 11–21%, architect 9–13% (`python3 factory/room_stats.py room-N.json`).
-The verifier does the most work by design: it builds, attacks and re-measures every
-candidate from a clean clone.
+One human message per room. In stages 2, 3 and 4 every seat addressed every other seat and
+was answered; in stage 1 every pair did except the implementer and the optimizer, who never
+wrote to each other. Work was spread across the seats. Share of tool calls per stage:
+verifier 37–54%, optimizer 20–33%, implementer 11–21%, architect 9–13%
+(`python3 factory/room_stats.py room-N.json`). The verifier does the most work by design: it
+runs its suite on every candidate it judges and plays the optimizer's candidates on its own
+seeds.
 
 ## 7. Measured spend
 
-Tokens come from `usage.json` (`python -m harness usage`, 17 seat sessions; §8 says which
-session was left out and what is not in it). Cost is at list prices.
+Tokens come from `usage.json` (`python -m harness usage`, 17 sessions: 16 in the rooms and
+one connectivity test of the verifier's seat, "Reply with one word: ready", five minutes
+before the first dispatch; §8 says which session was left out and what is not in it). Cost
+is at list prices.
 
 | Model | Seats | Sessions | Input | Cache write | Cache read | Output | Cost |
 |---|---|---|---:|---:|---:|---:|---:|
@@ -190,13 +215,23 @@ I report this plainly because Agent Teamwork asks for no steering and no reruns.
   folders and the first attempt was removed from them. Priced the same way from its
   backed-up sessions, the first attempt cost **$6.65** (Sonnet $5.66, DeepSeek $0.99), so
   everything spent on this run, both attempts included, is **$58.56**.
-- **Memory was empty at the start.** Seats start through `factory/seat-claude`, which gives
-  each one a clean Claude Code configuration folder: no global `CLAUDE.md` or `AGENTS.md`,
-  no skills, plugins or MCP servers, no claude.ai connectors. Every seat memory folder was
-  empty when checked after the run, and the run's folders were created at 22:57 on
-  December 1, minutes before the first dispatch. A seat's standing instructions are exactly
-  its file in `mandates/` (set with `configure-seats.sh`), plus the guard and its
-  environment from `factory/setup.sh`.
+- **Memory was empty at the start; one global file was loaded.** Seats start through
+  `factory/seat-claude`, which points Claude Code at a configuration folder of its own
+  instead of mine: no skills, no claude.ai connectors, and no MCP servers except Band's own.
+  The four seats share that folder and earlier practice runs used it too, but Claude Code
+  keeps sessions and memory per working directory. This run's directories were created at
+  22:57 on December 1, minutes before the first dispatch, and when I checked after the run
+  the folder held no memory file for any run. But Claude Code also reads `CLAUDE.md` files
+  from the folders above its working directory, and the seats' folders are under my home
+  folder, so every session loaded my personal `~/.claude/CLAUDE.md` (5,048 characters of
+  general rules on delegating, reviewing and reporting; nothing about this track). I found
+  this in the session logs after the run. The text is in `mandates/global-CLAUDE.txt`; the
+  comment in `factory/seat-claude` still says there is none, because I left that file as it
+  ran. I found no sign that a seat used it: no seat ran a command it names, used its report
+  format or started a subagent. Apart from that file and Band's own agent guidance, a seat's
+  standing instructions are its file in `mandates/` (set with `configure-seats.sh`), plus the
+  guard and its environment from `factory/setup.sh`. The system prompt of all 16 room
+  sessions contains the seat's mandate word for word.
 - **One session left out of `usage.json`.** Session `75a1c262-2926-40a4-aafe-9d876c4d2053`
   was the operator's setup session (it ran in the previous run's architect folder and
   touched this run's folder while creating it). It was excluded with `--exclude`, as the
@@ -237,9 +272,11 @@ API key.
 4. Create a run: `FACTORY_VERIFIER_PROVIDER=deepseek FACTORY_SONNET_AUTH=api bash factory/setup.sh <workspace> <run> dispatch`.
    It checks Docker and the network first, then makes a bare `hub.git` with the ownership
    hook, one clone per seat with its settings and guard, and the dispatch texts.
-5. Start each Band seat through `factory/seat-claude` (a clean Claude Code configuration
-   per seat), then point the seats at their clones and set their instructions from
-   `mandates/`: `bash configure-seats.sh <run> <owner>`, in your own terminal.
+5. Start each Band seat through `factory/seat-claude` (one Claude Code configuration folder
+   for the seats, separate from yours), then point the seats at their clones and set their
+   instructions from `mandates/`: `bash configure-seats.sh <run> <owner>`, in your own
+   terminal. Claude Code still reads any `CLAUDE.md` or `.claude/CLAUDE.md` in the folders
+   above the seats, so keep the workspace where there is none (§8).
 6. Keep the machine on power with the lid open for the whole run.
 7. Open a room per stage with the four seats, paste `DISPATCH-stage-N.txt`, and type nothing
    else until `FINAL`. Download the room as `room-N.json`.
@@ -258,6 +295,10 @@ paths; the mandates and tools stay as they are.
 - **Two builders on disjoint slices** where a stage splits naturally (service and console).
 - **A dry run of the sealed suite against a stub**, to cut the number of withdrawn checks.
 - **Seats in sandboxes**, so only the coding seat can touch the repository it owns, on top
-  of the hooks.
+  of the hooks, and no file of mine outside the run is loaded (§8).
+- **A narrower guard** that tells the open stage's folder from its specification file and
+  from the words `stage-N` in a commit message (§5).
+- **The attack pass in the gate**: `accept_check.py` should require `attacks.md` the way it
+  requires `faults.md` (§5).
 - **A run that survives the machine sleeping**: the stage-2 rerun (§8) came from a laptop
   lid, not from the factory.

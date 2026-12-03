@@ -22,10 +22,10 @@ make it trustworthy are enforced in code the seats cannot argue with.
 | 4 | 3 h 12 min | 6 PASS | `acb62ba` | +13.1 | 246 ms |
 
 Gain is the share of the distance from the starting policy to every order delivered on
-time, × 100, measured by the band on held-out seeds with the event's simulator. The judges'
-held days are not in the package, so these are the band's own measurements. Stage 2 was
-dispatched twice; [`FACTORY.md` §8](FACTORY.md#8-human-input-the-stage-2-rerun-memory-and-usage)
-says why.
+time, × 100, measured by the band on held-out seeds with the event's simulator. A day below
+the starting policy counts as 0, as the judges score it. The judges' held days are not in
+the package, so these are the band's own measurements. Stage 2 was dispatched twice;
+[`FACTORY.md` §8](FACTORY.md#8-human-input-the-stage-2-rerun-memory-and-usage) says why.
 
 ## The band
 
@@ -42,7 +42,8 @@ All four run in Claude Code. Mandates: [`mandates/`](mandates).
 
 ```text
 README.md, FACTORY.md     this file and the factory description
-mandates/                 one mandate per seat (built from src/ by factory/build_mandates.py)
+mandates/                 one mandate per seat (built from src/ by factory/build_mandates.py),
+                          and global-CLAUDE.txt, which every seat also loaded (FACTORY.md §8)
 room-1.json … room-4.json the four stage rooms, downloaded from Band unchanged
 usage.json                tokens per model (python -m harness usage)
 stage-1/ … stage-4/       the service at each stage: Dockerfile, RUN.md, source
@@ -50,7 +51,8 @@ plan/                     the architect: stage-N/map.md (requirements to checks)
                           stage-N/accept.txt (gate output), OWNERS, ACCEPTED
 verification/             the verifier: stage-N/seal (hashes of the sealed suite),
                           stage-N/suite/ (sealed checks; suite/added/ for later ones),
-                          verdict-<revision>.md, faults.md, attacks.md, added, screens/
+                          verdict-<revision>.md, faults.md, added, attacks.md (stages
+                          1-3), screens/ (stages 2-3)
 measure/                  the optimizer: per-stage tooling, experiments.md,
                           report-<revision>.json, reference.json
 factory/                  the controls: guard.py (hook on every tool call), ownership.py
@@ -67,8 +69,11 @@ Good places to start:
   `478f424` and the PASS that followed.
 - The gate that held: stage 4's first `accept_check` refusal and the architect's answer in
   `room-4.json`.
-- The verifier kept blind: guard refusals in the verifier's tool results before
-  `verification/stage-N/seal` lands on main.
+- The verifier working blind: its tool calls in each room before `verification/stage-N/seal`
+  lands on main. The guard refused two attempts to list the open stage's folder
+  (`room-3.json` at 11:48:55Z, `room-4.json` at 20:14:41Z).
+- A push the hub refused: `room-1.json` at 22:54:38Z. The optimizer's merge commit carried a
+  file the verifier owns.
 
 ## Running a stage
 
