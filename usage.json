@@ -1,0 +1,24 @@
+{
+  "workspace": "/Users/baruchyankvtz/dev/band-work/r06",
+  "sessions": 17,
+  "models": {
+    "claude-sonnet-5-5": {
+      "input": 1696,
+      "cache_write": 13079606,
+      "cache_read": 69273025,
+      "output": 612270,
+      "first": "2026-12-01T21:05:29.820Z",
+      "last": "2026-12-02T23:25:41.439Z",
+      "sessions": 12
+    },
+    "deepseek-v4-pro": {
+      "input": 692815,
+      "cache_write": 0,
+      "cache_read": 112546688,
+      "output": 976191,
+      "first": "2026-12-01T21:00:34.427Z",
+      "last": "2026-12-02T23:25:42.211Z",
+      "sessions": 5
+    }
+  }
+}
