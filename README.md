@@ -5,12 +5,34 @@ Track: `dispatch`, all four stages.
 
 Four coding-agent seats in Band Desktop build a delivery-dispatch service from the written
 specification, one stage at a time, with one human message per stage. The idea behind it:
-building got fast, checking did not. So the checking is independent, and the rules that
-make it trustworthy are enforced in code the seats cannot argue with.
+building got fast, checking did not. So the checking is independent, and I tried to enforce
+the rules that make it trustworthy in code, not only in instructions. In the end I saw it
+was not airtight (see "In my words" below).
 
 - **Presentation:** [presentation.pdf](presentation.pdf)
 - **Video:** https://youtu.be/GQHZXJLklwk
 - **How the factory works, what it cost, what went wrong:** [`FACTORY.md`](FACTORY.md)
+
+## In my words
+
+I built a delivery-dispatch service in the style of Wolt and DoorDash, but I did not write
+the code. My role was like a CEO's: deciding what authority each agent has, how each one can
+access each thing, and how I check that no one breaks the rules.
+
+The hardest part was that it was my first time, and trusting them. I read a lot: how other
+people did it, and how this technology works. At first it was a challenge to do it in a
+week; after the deadline was extended I did better. It took me a long time to understand in
+depth exactly how to limit them, and where.
+
+In my development runs I saw the agents get around some of my checks and ignore them, and it
+did not lead to the result I wanted. So I added hooks, so that every access goes through
+them. In the end I saw that these can also be bypassed, and sometimes they blocked things I
+did want the agents to reach. That is what I need to learn and practise more.
+
+I don't know if I improved a hundred percent, but I'm definitely better than I was two weeks
+ago.
+
+*Written by me, with grammar and translation help from Claude.*
 
 ## Results of the submitted run
 
@@ -84,3 +106,7 @@ container. To check a folder with the event harness, from the event kit:
 ```sh
 python -m harness run --track dispatch --repo <this repo> --stage N --mode isolated
 ```
+
+---
+
+*The "In my words" parts and the opinions are mine, translated with Claude's help. The technical sections were drafted with Claude from the room logs and the repo, and checked by me.*

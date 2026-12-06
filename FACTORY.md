@@ -2,11 +2,11 @@
 
 This factory builds a staged service from a written specification with no human in the loop
 after one task message per stage. Four Claude Code seats share one Band Desktop room per stage
-and one git repository. What makes it different from a set of well-written prompts is that
-the rules that decide whether the work can be trusted are **enforced by code the seats cannot
-talk their way around**: a hook in front of every read, search and
-shell call, a hook on the shared repository, and an acceptance program that reads the git
-history.
+and one git repository. I tried to enforce the rules that decide whether the work can be
+trusted in code, not only in instructions: a hook in front of every read, search and shell
+call, a hook on the shared repository, and an acceptance program that reads the git history.
+In the end I saw that it was not airtight: there were gaps, and some blocks were unnecessary
+(§5). Maybe the hooks themselves deserve a factory: one that writes and tests them.
 
 In the submitted run (r06) all four stages were accepted by the factory's own gates, with
 one human message in each room. Stage 2 had to be dispatched twice after my laptop went to
@@ -21,8 +21,9 @@ sleep in the middle of the first attempt; §8 gives the details.
 | `verifier` | Claude Code | **deepseek-v4-pro** | high | the acceptance suite, verdicts, attack pass, planted faults (`verification/`) | look at the open stage's code before its suite is sealed; fix code |
 | `optimizer` | Claude Code | claude-sonnet-5-5 | high | measurement (`measure/`), and after gate 1 the decision module named in `plan/OWNERS` | change anything outside that module |
 
-The verifier runs on a different model family on purpose: a checker that thinks like the
-author tends to miss what the author missed. It reaches DeepSeek through Claude Code's
+The verifier runs on a different model family on purpose. BAND talks about several models
+working on the same thing, and for the one that checks, a sharp outside view is best: a
+different model family, a different way of thinking. It reaches DeepSeek through Claude Code's
 Anthropic-compatible endpoint, so the same hooks and usage logs apply to it.
 
 Every mandate is built from the seat's own file plus a shared `protocol.md` (message types,
@@ -298,19 +299,22 @@ paths; the mandates and tools stay as they are.
 
 ## 11. What I would change
 
-- **A seat that judges the user interface as its first demanding user**, not only whether
-  its states are correct. The console is correct in every state the spec names, but plain.
+- **A check on the design.** The console worked, but I didn't love how it looked.
+- **Every agent in a sandbox**, because I saw that the hooks can be bypassed.
+- **The gate should also require the attack pass** (`accept_check.py` requires `faults.md`
+  but not `attacks.md`; §5).
+- **Run the agents in the cloud**, so the machine doesn't fall asleep in the middle (the
+  stage-2 rerun, §8).
+
+And also:
+
 - **More planted faults per stage** (about 15 instead of 3 or 4), spread across the map.
 - **The judging formula written into the dispatch**, so the optimizer does not have to read
   it from the guide; and the optimizer's full time budget used before it stops.
 - **Two builders on disjoint slices** where a stage splits naturally (service and console).
-- **A dry run that also checks expectations, not only crashes**: the dry runs before the seals
-  did not prevent 28 withdrawn checks, and stage 3's timed out.
-- **Seats in sandboxes**, so only the coding seat can touch the repository it owns, on top
-  of the hooks, and no file of mine outside the run is loaded (§8).
 - **A narrower guard** that tells the open stage's folder from its specification file and
   from the words `stage-N` in a commit message (§5).
-- **The attack pass in the gate**: `accept_check.py` should require `attacks.md` the way it
-  requires `faults.md` (§5).
-- **A run that survives the machine sleeping**: the stage-2 rerun (§8) came from a laptop
-  lid, not from the factory.
+
+---
+
+*The opinions, the opening, why the verifier runs on DeepSeek and §11 are mine, translated with Claude's help. The technical sections were drafted with Claude from the room logs and the repo, and checked by me.*
