@@ -8,8 +8,8 @@ specification, one stage at a time, with one human message per stage. The idea b
 building got fast, checking did not. So the checking is independent, and the rules that
 make it trustworthy are enforced in code the seats cannot argue with.
 
-- **Presentation:** [TBD: link to the deck PDF]
-- **Video:** [TBD: link]
+- **Presentation:** [presentation.pdf](presentation.pdf)
+- **Video:** https://youtu.be/GQHZXJLklwk
 - **How the factory works, what it cost, what went wrong:** [`FACTORY.md`](FACTORY.md)
 
 ## Results of the submitted run
